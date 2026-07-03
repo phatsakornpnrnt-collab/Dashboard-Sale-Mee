@@ -1,0 +1,2580 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Executive Sales Forecast & Performance Dashboard - ICE Engineering</title>
+    
+    <!-- Tailwind CSS for high-fidelity luxury layout styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter & Sarabun for professional bilingual typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Robust CDNs with locked down reliable paths to prevent parsing crash in sandbox -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.435.0/dist/umd/lucide.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vue@3.4.21/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    
+    <script>
+        // Use try-catch to ensure Tailwind configuration issues never halt execution of subsequent scripts
+        try {
+            tailwind.config = {
+                darkMode: 'class',
+                theme: {
+                    extend: {
+                        fontFamily: {
+                            sans: ['Inter', 'Sarabun', 'sans-serif'],
+                        },
+                        colors: {
+                            luxury: {
+                                navy: '#0B132B',
+                                slate: '#1C2541',
+                                charcoal: '#0F172A',
+                                gold: '#D4AF37',
+                                goldLight: '#F3E5AB',
+                                bronze: '#CD7F32',
+                                silver: '#E5E7EB',
+                                cardDark: 'rgba(30, 41, 59, 0.7)',
+                                cardLight: 'rgba(255, 255, 255, 0.9)'
+                            }
+                        }
+                    }
+                }
+            };
+        } catch (e) {
+            console.error('[Tailwind Config Guardrail] Blocked non-fatal styling error:', e);
+        }
+    </script>
+    
+    <style>
+        [v-cloak] { display: none !important; }
+        .backdrop-glass { backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.1); }
+        .dark ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.8); }
+        ::-webkit-scrollbar-thumb { background: #D4AF37; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #B4902F; }
+        .gold-border-gradient {
+            border: 1px solid transparent;
+            background-image: linear-gradient(rgba(30, 41, 59, 0.7), rgba(30, 41, 59, 0.7)), linear-gradient(to right, #D4AF37, #F3E5AB, #B4902F);
+            background-origin: border-box; background-clip: padding-box, border-box;
+        }
+        .light .gold-border-gradient { background-image: linear-gradient(white, white), linear-gradient(to right, #D4AF37, #CD7F32, #D4AF37); }
+        input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-luxury-charcoal dark:text-slate-100 font-sans transition-colors duration-300 min-h-screen">
+
+    <!-- App Loading Screen Guardrail: Never let user see empty white page if CDNs take too long to connect -->
+    <div id="app-loading-screen" class="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-luxury-charcoal text-white transition-opacity duration-500">
+        <div id="loader-content" class="flex flex-col items-center gap-4 p-6">
+            <div class="h-16 w-16 rounded-full border-4 border-t-luxury-gold border-r-transparent border-b-luxury-gold border-l-transparent animate-spin mb-2"></div>
+            <div class="text-center">
+                <h1 class="text-lg font-bold tracking-widest text-luxury-gold font-sans uppercase">ICE ENGINEERING</h1>
+                <p class="text-[10px] uppercase tracking-widest text-slate-400 mt-1">Strategic Boardroom Dashboard • กำลังเตรียมระบบ...</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="app" v-cloak class="min-h-screen flex flex-col">
+        
+        <!-- Toast Notification Panel -->
+        <transition enter-active-class="transform ease-out duration-300 transition" enter-from-class="translate-y-2 opacity-0 sm:translate-y-0 sm:translate-x-2" enter-to-class="translate-y-0 opacity-100 sm:translate-x-0" leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
+            <div v-if="notification.show" class="fixed bottom-5 right-5 z-50 flex max-w-md rounded-xl shadow-2xl backdrop-glass p-4 border border-luxury-gold/30 bg-emerald-950/90 text-emerald-200">
+                <div class="flex items-start gap-3">
+                    <div class="p-1 rounded-lg bg-emerald-500/20 text-emerald-400">
+                        <i data-lucide="check-circle" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs uppercase tracking-wide text-white">ดำเนินการสำเร็จ</h4>
+                        <p class="text-xs mt-1 text-slate-300">{{ notification.message }}</p>
+                    </div>
+                    <button @click="notification.show = false" class="text-slate-400 hover:text-white transition-colors ml-3">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </transition>
+
+        <div class="flex flex-col min-h-screen" @dragover.prevent="onDragOver" @dragleave.prevent="onDragLeave" @drop.prevent="onFileDrop" :class="{'border-luxury-gold bg-luxury-gold/5': isDragging}">
+            
+            <!-- Global Executive Navigation Header -->
+            <header class="sticky top-0 z-40 backdrop-glass border-b border-slate-200/50 dark:border-slate-800/50 bg-white/75 dark:bg-luxury-charcoal/75 py-4 px-6 md:px-8 flex flex-col md:flex-row gap-4 items-center justify-between">
+                <div class="flex items-center space-x-3 w-full md:w-auto">
+                    <div class="h-10 w-10 rounded-lg bg-gradient-to-tr from-luxury-gold to-yellow-600 flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-luxury-gold/20">
+                        <i data-lucide="shield-check" class="w-6 h-6 text-luxury-navy"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg md:text-xl font-bold tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                            ICE ENGINEERING <span class="text-xs bg-luxury-gold text-slate-950 font-semibold px-2 py-0.5 rounded uppercase">OFFLINE PRO v5.0</span>
+                        </h1>
+                        <p class="text-[10px] uppercase tracking-widest text-slate-500 dark:text-slate-400 font-semibold">Secure Local Database & Professional Boardroom Presentation</p>
+                    </div>
+                </div>
+
+                <!-- Page Navigation Switcher -->
+                <nav class="flex items-center bg-slate-100/80 dark:bg-slate-950/80 p-1 rounded-xl border border-slate-200 dark:border-slate-800/60 shadow-inner w-full md:w-auto">
+                    <button @click="switchPage('dashboard')" 
+                            :class="activePage === 'dashboard' ? 'bg-gradient-to-r from-luxury-gold to-yellow-600 text-slate-950 font-bold shadow-lg shadow-luxury-gold/15' : 'text-slate-600 dark:text-slate-300 hover:text-luxury-gold hover:bg-slate-50 dark:hover:bg-slate-900/40'" 
+                            class="flex-1 md:flex-initial px-6 py-2 text-xs rounded-lg transition-all duration-350 flex items-center justify-center gap-2">
+                        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                        <span>1. หน้าสถิติพยากรณ์</span>
+                    </button>
+                    <button @click="switchPage('data')" 
+                            :class="activePage === 'data' ? 'bg-gradient-to-r from-luxury-gold to-yellow-600 text-slate-950 font-bold shadow-lg shadow-luxury-gold/15' : 'text-slate-600 dark:text-slate-300 hover:text-luxury-gold hover:bg-slate-50 dark:hover:bg-slate-900/40'" 
+                            class="flex-1 md:flex-initial px-6 py-2 text-xs rounded-lg transition-all duration-350 flex items-center justify-center gap-2">
+                        <i data-lucide="edit-3" class="w-4 h-4"></i>
+                        <span>2. ตารางข้อมูลท้องถิ่น</span>
+                    </button>
+                </nav>
+                
+                <!-- Quick Theme Toggle -->
+                <div class="flex items-center space-x-3 w-full md:w-auto justify-end">
+                    <button @click="toggleTheme" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors text-slate-600 dark:text-luxury-gold border border-slate-200 dark:border-slate-700/50" title="เปลี่ยนธีม">
+                        <i :data-lucide="isDarkMode ? 'sun' : 'moon'" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </header>
+
+            <main class="flex-1 p-4 md:p-8 space-y-6 max-w-[1400px] mx-auto w-full">
+                
+                <div class="bg-gradient-to-r from-slate-900 via-luxury-navy to-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col md:flex-row items-center justify-between text-xs text-slate-300 gap-4">
+                    <div class="flex items-center gap-3 w-full md:w-auto">
+                        <div class="h-8 w-8 rounded-lg bg-luxury-gold/10 flex items-center justify-center shrink-0">
+                            <i data-lucide="database" class="w-5 h-5 text-luxury-gold"></i>
+                        </div>
+                        <div>
+                            <span class="font-bold block text-slate-100 text-sm">💾 ระบบคลังเก็บข้อมูลภายในเครื่องเบราว์เซอร์ (Secure Browser Database)</span>
+                            <span class="text-slate-400 text-[11px]">ข้อมูลถูกเซฟลงเครื่องคอมพิวเตอร์นี้เท่านั้น ปลอดภัย ไม่ผ่านคลาวด์หรือ Google Sheets ใดๆ ทั้งสิ้น</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap w-full md:w-auto justify-end shrink-0">
+                        <button @click="triggerFileInput" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded-lg border border-slate-700 flex items-center gap-1.5 transition-all text-[11px]">
+                            <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
+                            <span>นำเข้าไฟล์ (.csv)</span>
+                        </button>
+                        <input type="file" ref="fileInput" @change="handleCSVUpload" accept=".csv" class="hidden">
+
+                        <button @click="exportToCSV" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded-lg border border-slate-700 flex items-center gap-1.5 transition-all text-[11px]">
+                            <i data-lucide="download" class="w-3.5 h-3.5 text-luxury-gold"></i>
+                            <span>ส่งออกเครื่อง (.csv)</span>
+                        </button>
+                        
+                        <button @click="resetToDefaultData" class="px-3.5 py-2 bg-luxury-gold/10 hover:bg-luxury-gold/20 text-luxury-gold font-bold rounded-lg border border-luxury-gold/30 flex items-center gap-1.5 transition-all text-[11px]" title="โหลดตัวอย่างโครงการกลับมา">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                            <span>คืนค่าเริ่มต้น</span>
+                        </button>
+
+                        <button @click="clearAllData" class="px-3.5 py-2 bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 font-semibold rounded-lg border border-rose-800/40 flex items-center gap-1.5 transition-all text-[11px]" title="ล้างรายการออกทั้งหมดเพื่อเริ่มป้อนข้อมูลใหม่">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            <span>ล้างตารางทั้งหมด</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Active System Database Audit -->
+                <div class="bg-indigo-950/30 border border-indigo-500/30 p-3 rounded-xl flex flex-wrap items-center justify-between text-xs text-indigo-200 gap-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="check-square" class="w-4 h-4 text-indigo-400"></i>
+                        <span><strong>สถานะคลังข้อมูลท้องถิ่น:</strong> มีข้อมูลประมวลผลพร้อมใช้ในเบราว์เซอร์ <strong class="text-white">{{ salesData.length }} รายการ</strong> | กำลังแสดงผลตามฟิลเตอร์ <strong class="text-emerald-400 font-bold">{{ filteredSalesData.length }} รายการ</strong></span>
+                    </div>
+                    <div class="text-[10px] bg-emerald-500/20 text-white px-2 py-0.5 rounded uppercase font-bold tracking-wider">
+                        โหมด: ปลอดภัยแบบออฟไลน์
+                    </div>
+                </div>
+
+                <!-- Global Filters -->
+                <section class="bg-white dark:bg-slate-900/60 rounded-2xl p-5 shadow-md border border-slate-200/50 dark:border-slate-800/80">
+                    <div class="flex items-center justify-between mb-4 border-b border-slate-100 dark:border-slate-800/80 pb-3">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="sliders-horizontal" class="w-5 h-5 text-luxury-gold"></i>
+                            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">ตัวกรองวิเคราะห์ข้อมูลระดับสูง (Advanced Global Filters)</h2>
+                        </div>
+                        <button @click="clearFilters" class="text-xs text-luxury-gold hover:underline font-semibold flex items-center gap-1" v-if="hasActiveFilters">
+                            ล้างตัวกรองทั้งหมด
+                        </button>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div class="relative">
+                            <label class="block text-[11px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 mb-1.5">ค้นหาข้อมูลโครงการ / ลูกค้า</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                    <i data-lucide="search" class="w-4 h-4"></i>
+                                </span>
+                                <input type="text" v-model="filters.search" placeholder="ระบุชื่อ รพ., ลูกค้า, เลขที่เอกสาร..." class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-2 pl-9 pr-4 text-xs focus:ring-1 focus:ring-luxury-gold focus:border-luxury-gold outline-none transition-all dark:text-white">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 mb-1.5">สถานะใบสั่งซื้อ (Project Status)</label>
+                            <select v-model="filters.status" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-2 px-3 text-xs focus:ring-1 focus:ring-luxury-gold focus:border-luxury-gold outline-none transition-all dark:text-white">
+                                <option value="ALL">ทั้งหมด (All Proposals)</option>
+                                <option value="1.FINISHED">🟢 1.FINISHED (เก็บเงินครบถ้วน)</option>
+                                <option value="2.PO">🔵 2.PO (ได้รับใบสั่งซื้อหลัก)</option>
+                                <option value="3.PENDING">🟡 3.PENDING (เสนอราคา-ปีปัจจุบัน)</option>
+                                <option value="4.PENDING 2">🟣 4.PENDING 2 (งานสำหรับปีงบประมาณหน้า)</option>
+                                <option value="5.LOST">🔴 5.LOST (พลาดดีล)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 mb-1.5">หมวดหมู่สินค้า/ประเภทงาน</label>
+                            <select v-model="filters.category" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-2 px-3 text-xs focus:ring-1 focus:ring-luxury-gold focus:border-luxury-gold outline-none transition-all dark:text-white">
+                                <option value="ALL">ทุกหมวดหมู่ (All Segments)</option>
+                                <option value="Validation">Validation (งานทดสอบระบบ)</option>
+                                <option value="Engineer">Engineer (งานระบบและติดตั้ง)</option>
+                                <option value="Service">Service (งานบริการ/บำรุงรักษา)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 mb-1.5">ประเภทธุรกิจลูกค้า</label>
+                            <select v-model="filters.businessType" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-2 px-3 text-xs focus:ring-1 focus:ring-luxury-gold focus:border-luxury-gold outline-none transition-all dark:text-white">
+                                <option value="ALL">ทุกประเภทธุรกิจ (All Sectors)</option>
+                                <option v-for="type in uniqueBusinessTypes" :key="type" :value="type">{{ type || 'ไม่ระบุประเภท' }}</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PAGE 1: DASHBOARDS -->
+                <div v-show="activePage === 'dashboard'" class="space-y-6">
+                    
+                    <div class="p-4 rounded-xl gold-border-gradient shadow-xl backdrop-glass bg-white/40 dark:bg-slate-900/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                        <div class="flex items-start gap-3">
+                            <div class="p-2.5 rounded-lg bg-luxury-gold/10 text-luxury-gold mt-1 md:mt-0 animate-bounce">
+                                <i data-lucide="crown" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-slate-900 dark:text-white">ICE Engineering Strategic Analytics Portfolio</h3>
+                                <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">แดชบอร์ดพยากรณ์ยอดขายแบบโต้ตอบ ปรับปรุงสถิติตารางเปรียบเทียบอัตราส่วนและ % ของมูลค่าโครงการสำเร็จ</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3 bg-slate-950/50 px-4 py-2 rounded-xl border border-slate-800">
+                            <span class="h-2 w-2 rounded-full bg-amber-500 animate-pulse"></span>
+                            <span class="text-xs text-slate-300 font-semibold uppercase tracking-wider">โหมดนำเสนอผู้บริหาร (C-Suite Mode)</span>
+                        </div>
+                    </div>
+
+                    <!-- Quota & Target Summary Bar -->
+                    <section class="bg-gradient-to-r from-slate-900 via-luxury-navy to-slate-900 p-5 rounded-2xl shadow-xl border border-luxury-gold/20 text-white relative overflow-hidden">
+                        <div class="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6">
+                            <div class="w-full md:w-1/3 space-y-1">
+                                <span class="text-[10px] uppercase text-luxury-gold font-bold tracking-widest flex items-center gap-1">
+                                    <i data-lucide="target" class="w-3.5 h-3.5"></i> Annual Sales Target Tracking
+                                </span>
+                                <h2 class="text-xl font-extrabold text-white">เป้าหมายรวมยอดขายประจำปี</h2>
+                                <p class="text-xs text-slate-400">เปรียบเทียบยอดขายสุทธิที่ชนะดีลจริงกับเป้าหมายที่ตั้งไว้</p>
+                            </div>
+                            <div class="w-full md:w-2/3 space-y-2">
+                                <div class="flex justify-between items-center text-xs font-semibold">
+                                    <span class="text-slate-300">อัตราความสำเร็จ: <span class="text-white text-sm">{{ formatPercent((stats.wonValue / (annualQuotaTarget || 1)) * 100) }}</span></span>
+                                    
+                                    <div class="flex items-center gap-2 bg-slate-950/40 py-1 px-3 rounded-lg border border-slate-700 hover:border-luxury-gold transition-colors">
+                                        <span class="text-luxury-gold">เป้าหมาย:</span>
+                                        <input type="number" v-model.number="annualQuotaTarget" class="bg-transparent text-white font-bold text-right w-24 sm:w-32 focus:outline-none focus:ring-0 placeholder-slate-500" placeholder="ระบุเป้าหมาย">
+                                        <span class="text-luxury-gold">บาท</span>
+                                        <i data-lucide="edit-2" class="w-3 h-3 text-slate-400 ml-1"></i>
+                                    </div>
+                                </div>
+                                <div class="w-full bg-slate-800 h-4 rounded-full overflow-hidden border border-slate-700 p-0.5 shadow-inner">
+                                    <div class="bg-gradient-to-r from-luxury-gold via-yellow-500 to-emerald-500 h-full rounded-full transition-all duration-350"
+                                         :style="{ width: Math.min((stats.wonValue / (annualQuotaTarget || 1)) * 100, 100) + '%' }"></div>
+                                </div>
+                                <div class="flex justify-between text-[10px] text-slate-400">
+                                    <span>ดีลสำเร็จจริง (PO + FINISHED): <strong class="text-emerald-400 text-xs">{{ formatNumber(stats.wonValue) }} บาท</strong></span>
+                                    <span>ยังขาดอีก: <strong class="text-rose-400 text-xs">{{ formatNumber(Math.max(annualQuotaTarget - stats.wonValue, 0)) }} บาท</strong></span>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 5 Main KPI Cards (Interactive Drill-down on Click) -->
+                    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                        <!-- Card 1: Pipeline (Total Portfolio) -->
+                        <div @click="openKpiDetails('total')" 
+                             class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-md border border-slate-200/50 dark:border-slate-800/80 relative overflow-hidden group cursor-pointer hover:border-indigo-500 hover:shadow-xl hover:scale-[1.02] transition-all duration-300">
+                            <div class="absolute -right-4 -bottom-4 text-slate-100 dark:text-slate-800/50 group-hover:scale-110 transition-transform duration-300 pointer-events-none">
+                                <i data-lucide="briefcase" class="w-24 h-24 stroke-1"></i>
+                            </div>
+                            <div class="relative z-10 flex flex-col justify-between h-full">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="text-[11px] uppercase font-bold text-slate-400 tracking-wider">มูลค่าโครงการรวมทั้งหมด</span>
+                                    <div class="p-1.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-500 dark:text-indigo-400 rounded-lg">
+                                        <i data-lucide="briefcase" class="w-4 h-4"></i>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h3 class="text-xl lg:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">{{ formatNumber(stats.totalValue) }}</h3>
+                                    <div class="flex items-center justify-between mt-1 text-[10px]">
+                                        <span class="text-slate-500">รวม <span class="font-bold text-indigo-500">{{ stats.proposalCount }} โครงการ</span></span>
+                                        <span class="text-indigo-400 font-semibold group-hover:underline">จิ้มดูรายเซกเมนต์ &raquo;</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card 2: Won -->
+                        <div @click="openKpiDetails('won')" 
+                             class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-md border border-slate-200/50 dark:border-slate-800/80 relative overflow-hidden group cursor-pointer hover:border-emerald-500 hover:shadow-xl hover:scale-[1.02] transition-all duration-300">
+                            <div class="absolute -right-4 -bottom-4 text-slate-100 dark:text-slate-800/50 group-hover:scale-110 transition-transform duration-300 pointer-events-none">
+                                <i data-lucide="check-circle" class="w-24 h-24 stroke-1"></i>
+                            </div>
+                            <div class="relative z-10 flex flex-col justify-between h-full">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="text-[11px] uppercase font-bold text-slate-400 tracking-wider">ยอดชนะดีล (PO + Finished)</span>
+                                    <div class="p-1.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-500 dark:text-emerald-400 rounded-lg">
+                                        <i data-lucide="award" class="w-4 h-4"></i>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h3 class="text-xl lg:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight">{{ formatNumber(stats.wonValue) }}</h3>
+                                    <div class="flex items-center justify-between mt-1 text-[10px]">
+                                        <span class="text-slate-500">สัดส่วน <span class="font-bold text-emerald-500">{{ formatPercent((stats.wonValue / stats.totalValue) * 100) }}</span></span>
+                                        <span class="text-emerald-400 font-semibold group-hover:underline">ดูสถิติอัตราสำเร็จ &raquo;</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card 3: Pending Year 1 -->
+                        <div @click="openKpiDetails('pending')" 
+                             class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-md border border-slate-200/50 dark:border-slate-800/80 relative overflow-hidden group cursor-pointer hover:border-amber-500 hover:shadow-xl hover:scale-[1.02] transition-all duration-300">
+                            <div class="absolute -right-4 -bottom-4 text-slate-100 dark:text-slate-800/50 group-hover:scale-110 transition-transform duration-300 pointer-events-none">
+                                <i data-lucide="hourglass" class="w-24 h-24 stroke-1"></i>
+                            </div>
+                            <div class="relative z-10 flex flex-col justify-between h-full">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="text-[11px] uppercase font-bold text-slate-400 tracking-wider">Pending (ปีปัจจุบัน)</span>
+                                    <div class="p-1.5 bg-amber-50 dark:bg-amber-950/50 text-amber-500 dark:text-amber-400 rounded-lg">
+                                        <i data-lucide="clock" class="w-4 h-4"></i>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h3 class="text-xl lg:text-2xl font-extrabold text-amber-600 dark:text-amber-400 tracking-tight">{{ formatNumber(stats.pendingValue) }}</h3>
+                                    <div class="flex items-center justify-between mt-1 text-[10px]">
+                                        <span class="text-slate-500">รอลุ้นดีลปีนี้</span>
+                                        <span class="text-amber-400 font-semibold group-hover:underline">ดูรายการที่เสนอ &raquo;</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card 4: Collected -->
+                        <div @click="openKpiDetails('collected')" 
+                             class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-md border border-slate-200/50 dark:border-slate-800/80 relative overflow-hidden group cursor-pointer hover:border-yellow-600 hover:shadow-xl hover:scale-[1.02] transition-all duration-300">
+                            <div class="absolute -right-4 -bottom-4 text-slate-100 dark:text-slate-800/50 group-hover:scale-110 transition-transform duration-300 pointer-events-none">
+                                <i data-lucide="wallet" class="w-24 h-24 stroke-1"></i>
+                            </div>
+                            <div class="relative z-10 flex flex-col justify-between h-full">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="text-[11px] uppercase font-bold text-slate-400 tracking-wider">เรียกวางบิล / เก็บเงินได้จริง</span>
+                                    <div class="p-1.5 bg-luxury-gold/10 text-luxury-gold rounded-lg">
+                                        <i data-lucide="banknote" class="w-4 h-4"></i>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h3 class="text-xl lg:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">{{ formatNumber(stats.collectedValue) }}</h3>
+                                    <div class="flex items-center justify-between mt-1 text-[10px]">
+                                        <span class="text-slate-500">คิดเป็น <span class="font-bold text-luxury-gold">{{ formatPercent(stats.cashRealizationRate) }}</span></span>
+                                        <span class="text-yellow-500 font-semibold group-hover:underline">ดูยอดชำระจริง &raquo;</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card 5: Pending Year 2 -->
+                        <div @click="openKpiDetails('pending2')" 
+                             class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-md border border-indigo-200/50 dark:border-indigo-800/80 relative overflow-hidden group cursor-pointer hover:border-purple-500 hover:shadow-xl hover:scale-[1.02] transition-all duration-300">
+                            <div class="absolute -right-4 -bottom-4 text-slate-100 dark:text-slate-800/50 group-hover:scale-110 transition-transform duration-300 pointer-events-none">
+                                <i data-lucide="compass" class="w-24 h-24 stroke-1"></i>
+                            </div>
+                            <div class="relative z-10 flex flex-col justify-between h-full">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="text-[11px] uppercase font-bold text-indigo-400 tracking-wider">Pending 2 (งบปีหน้า)</span>
+                                    <div class="p-1.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-500 dark:text-indigo-400 rounded-lg">
+                                        <i data-lucide="compass" class="w-4 h-4"></i>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h3 class="text-xl lg:text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 tracking-tight">{{ formatNumber(stats.pending2Value) }}</h3>
+                                    <div class="flex items-center justify-between mt-1 text-[10px]">
+                                        <span class="text-slate-500">แผนงานปีถัดไป</span>
+                                        <span class="text-purple-400 font-semibold group-hover:underline">ดูสัดส่วนแผนงาน &raquo;</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- KPI Card Details Drill-Down Modal Overlay -->
+                    <transition enter-active-class="ease-out duration-300 transition-all" enter-from-class="opacity-0 scale-95" enter-to-class="opacity-100 scale-100" leave-active-class="ease-in duration-200 transition-all" leave-from-class="opacity-100 scale-100" leave-to-class="opacity-0 scale-95">
+                        <div v-if="activeKpiDetail" class="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 backdrop-glass bg-slate-950/60">
+                            <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-6 md:p-8 shadow-2xl space-y-6">
+                                <!-- Modal Header -->
+                                <div class="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+                                    <div class="flex items-center gap-3">
+                                        <div class="p-2 rounded-lg" :class="kpiModalData.colorClass">
+                                            <i :data-lucide="kpiModalData.icon" class="w-6 h-6"></i>
+                                        </div>
+                                        <div>
+                                            <h3 class="text-base md:text-lg font-bold text-slate-900 dark:text-white">{{ kpiModalData.title }}</h3>
+                                            <p class="text-[11px] text-slate-500 dark:text-slate-400">วิเคราะห์อัตราความสำเร็จและตัวเลขยอดขายที่สะท้อนมาเป็นมูลค่าจริง</p>
+                                        </div>
+                                    </div>
+                                    <button @click="activeKpiDetail = null" class="text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors">
+                                        <i data-lucide="x" class="w-5 h-5"></i>
+                                    </button>
+                                </div>
+
+                                <!-- Executive Summary Widgets inside modal -->
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                    <div class="bg-slate-50 dark:bg-slate-950/50 p-4 rounded-xl border border-slate-100 dark:border-slate-800/60">
+                                        <span class="text-[10px] uppercase font-bold text-slate-400 block mb-1">จำนวนงานทั้งหมด (Jobs)</span>
+                                        <div class="text-xl md:text-2xl font-extrabold text-slate-950 dark:text-white flex items-baseline gap-1">
+                                            {{ kpiModalData.totalCount }}
+                                            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">โครงการ</span>
+                                        </div>
+                                    </div>
+                                    <div class="bg-slate-50 dark:bg-slate-950/50 p-4 rounded-xl border border-slate-100 dark:border-slate-800/60">
+                                        <span class="text-[10px] uppercase font-bold text-slate-400 block mb-1">มูลค่ารวมที่ได้ / เสนอไป</span>
+                                        <div class="text-xl md:text-2xl font-extrabold text-luxury-gold flex items-baseline gap-1">
+                                            {{ formatNumber(kpiModalData.totalValue) }}
+                                            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">บาท</span>
+                                        </div>
+                                    </div>
+                                    <div class="bg-slate-50 dark:bg-slate-950/50 p-4 rounded-xl border border-slate-100 dark:border-slate-800/60">
+                                        <span class="text-[10px] uppercase font-bold text-slate-400 block mb-1">อัตราความสำเร็จ (Win Rate %)</span>
+                                        <div class="text-xl md:text-2xl font-extrabold text-emerald-500">
+                                            {{ formatPercent(kpiModalData.successRatePercent) }}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Category Drill-Down Details -->
+                                <div class="space-y-4">
+                                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">สถิติประสิทธิภาพสะสมแยกตามเซกเมนต์ (Segment-wise Success Metrics)</h4>
+                                    <div class="space-y-3">
+                                        <div v-for="seg in kpiModalData.segmentBreakdown" :key="seg.name" class="p-3.5 rounded-xl border border-slate-100 dark:border-slate-800/40 bg-slate-50/50 dark:bg-slate-950/20 space-y-2">
+                                            <div class="flex justify-between items-center text-xs">
+                                                <span class="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                                                    <span class="h-2.5 w-2.5 rounded-full" :class="{'bg-blue-500': seg.name === 'Validation', 'bg-purple-500': seg.name === 'Engineer', 'bg-amber-500': seg.name === 'Service'}"></span>
+                                                    {{ seg.name }}
+                                                </span>
+                                                <span class="text-[11px] text-slate-500">สัดส่วนจำนวนงาน: <strong class="text-slate-800 dark:text-slate-200">{{ seg.targetCount }} งาน</strong> (จากที่รันพอร์ต {{ seg.totalCount }} งาน)</span>
+                                            </div>
+                                            
+                                            <!-- Responsive segment percentage bar -->
+                                            <div class="w-full bg-slate-200 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden p-0.5">
+                                                <div class="h-full rounded-full transition-all duration-500" 
+                                                     :class="{'bg-blue-500 shadow-md shadow-blue-500/20': seg.name === 'Validation', 'bg-purple-500 shadow-md shadow-purple-500/20': seg.name === 'Engineer', 'bg-amber-500 shadow-md shadow-amber-500/20': seg.name === 'Service'}"
+                                                     :style="{ width: (seg.totalCount > 0 ? (seg.targetCount / seg.totalCount) * 100 : 0) + '%' }">
+                                                </div>
+                                            </div>
+
+                                            <div class="flex justify-between items-center text-[10px] text-slate-400">
+                                                <span>มูลค่ากลุ่มสินค้า: <strong class="text-slate-900 dark:text-white font-semibold">{{ formatNumber(seg.targetValue) }} บาท</strong></span>
+                                                <span>Win Rate กลุ่ม: <strong class="text-emerald-500">{{ formatPercent(seg.successRate) }}</strong></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Target List Preview inside modal -->
+                                <div class="space-y-2">
+                                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">รายชื่อโครงการเด่นในพอร์ตสถิตินี้ (Top 5 Project Preview)</h4>
+                                    <div class="overflow-hidden border border-slate-100 dark:border-slate-800/60 rounded-xl">
+                                        <table class="w-full text-left text-[11px] border-collapse">
+                                            <thead>
+                                                <tr class="bg-slate-50 dark:bg-slate-950/50 text-slate-400 uppercase font-semibold border-b border-slate-100 dark:border-slate-800/60">
+                                                    <th class="py-2 px-3">ชื่อลูกค้า / โครงการ</th>
+                                                    <th class="py-2 px-3 text-center">ประเภท</th>
+                                                    <th class="py-2 px-3 text-right">มูลค่ารวม</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800/40">
+                                                <tr v-for="p in kpiModalData.projects" :key="p.id" class="hover:bg-slate-50 dark:hover:bg-slate-800/20 text-slate-700 dark:text-slate-300">
+                                                    <td class="py-2 px-3 font-semibold">{{ p.client }}</td>
+                                                    <td class="py-2 px-3 text-center text-[10px]">{{ p.category }}</td>
+                                                    <td class="py-2 px-3 text-right font-mono text-luxury-gold">{{ formatNumber(p.value) }}</td>
+                                                </tr>
+                                                <tr v-if="kpiModalData.projects.length === 0">
+                                                    <td colspan="3" class="py-4 text-center text-slate-400">ไม่มีดีลโครงการในหมวดหมู่นี้ในขณะนี้</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <!-- Footer Actions -->
+                                <div class="flex justify-end pt-4 border-t border-slate-100 dark:border-slate-800">
+                                    <button @click="activeKpiDetail = null" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-white font-bold text-xs rounded-xl transition-all">
+                                        ปิดหน้าต่างรายละเอียด
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </transition>
+
+                    <!-- BAR CHART SEGMENT DETAIL MODAL (Triggered on Bar Click) -->
+                    <transition enter-active-class="ease-out duration-300 transition-all" enter-from-class="opacity-0 scale-95" enter-to-class="opacity-100 scale-100" leave-active-class="ease-in duration-200 transition-all" leave-from-class="opacity-100 scale-100" leave-to-class="opacity-0 scale-95">
+                        <div v-if="activeSegmentModal" class="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 backdrop-glass bg-slate-950/60">
+                            <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl w-full p-6 md:p-8 shadow-2xl space-y-6">
+                                <!-- Header -->
+                                <div class="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+                                    <div class="flex items-center gap-3">
+                                        <div class="p-2.5 rounded-lg bg-luxury-gold/10 text-luxury-gold">
+                                            <i data-lucide="bar-chart-3" class="w-6 h-6"></i>
+                                        </div>
+                                        <div>
+                                            <h3 class="text-base md:text-lg font-bold text-slate-900 dark:text-white">ข้อมูลเจาะลึกสถิติงานหมวดหมู่: <span class="text-luxury-gold">{{ activeSegmentModal }}</span></h3>
+                                            <p class="text-[11px] text-slate-500 dark:text-slate-400">ตรวจสอบอัตราความสำเร็จและตารางงานที่ได้รับการอนุมัติใบสั่งซื้อ (PO)</p>
+                                        </div>
+                                    </div>
+                                    <button @click="activeSegmentModal = null" class="text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors">
+                                        <i data-lucide="x" class="w-5 h-5"></i>
+                                    </button>
+                                </div>
+
+                                <!-- Key Indicators Grid (Combines Count & Project Values) -->
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <!-- เชิงจำนวนโครงการ -->
+                                    <div class="bg-slate-50 dark:bg-slate-950/60 p-4 rounded-xl border border-slate-100 dark:border-slate-800/80 space-y-3">
+                                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 dark:border-slate-800/60 pb-1.5">
+                                            <i data-lucide="layers" class="w-3.5 h-3.5 text-blue-500"></i> วิเคราะห์เชิงจำนวนงาน (Project Count)
+                                        </h4>
+                                        <div class="grid grid-cols-3 gap-2">
+                                            <div class="text-center p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800">
+                                                <span class="text-[9px] text-slate-400 block font-medium">เสนอทั้งหมด</span>
+                                                <span class="text-sm font-bold text-slate-950 dark:text-white font-mono">{{ segmentModalData.total }} <span class="text-[9px] font-normal">งาน</span></span>
+                                            </div>
+                                            <div class="text-center p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800">
+                                                <span class="text-[9px] text-slate-400 block font-medium">ได้ PO</span>
+                                                <span class="text-sm font-bold text-emerald-500 font-mono">{{ segmentModalData.po }} <span class="text-[9px] font-normal">งาน</span></span>
+                                            </div>
+                                            <div class="text-center p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800">
+                                                <span class="text-[9px] text-slate-400 block font-medium">อัตราสำเร็จ</span>
+                                                <span class="text-sm font-extrabold text-luxury-gold font-mono">{{ segmentModalData.rate }}%</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- เชิงมูลค่าเงิน -->
+                                    <div class="bg-slate-50 dark:bg-slate-950/60 p-4 rounded-xl border border-slate-100 dark:border-slate-800/80 space-y-3">
+                                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 dark:border-slate-800/60 pb-1.5">
+                                            <i data-lucide="banknote" class="w-3.5 h-3.5 text-emerald-500"></i> วิเคราะห์เชิงมูลค่าเงิน (Project Value)
+                                        </h4>
+                                        <div class="grid grid-cols-3 gap-2">
+                                            <div class="text-center p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800">
+                                                <span class="text-[9px] text-slate-400 block font-medium">มูลค่าเสนอ</span>
+                                                <span class="text-[10px] font-bold text-slate-950 dark:text-white font-mono truncate block" :title="formatNumber(segmentModalData.totalValue)">{{ formatNumber(segmentModalData.totalValue) }}</span>
+                                            </div>
+                                            <div class="text-center p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800">
+                                                <span class="text-[9px] text-slate-400 block font-medium">มูลค่า PO</span>
+                                                <span class="text-[10px] font-bold text-emerald-500 font-mono truncate block" :title="formatNumber(segmentModalData.poValue)">{{ formatNumber(segmentModalData.poValue) }}</span>
+                                            </div>
+                                            <div class="text-center p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800">
+                                                <span class="text-[9px] text-slate-400 block font-medium">อัตราสำเร็จ</span>
+                                                <span class="text-sm font-extrabold text-luxury-gold font-mono">{{ segmentModalData.valueRate }}%</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Progress bar visualization -->
+                                <div class="p-4 bg-slate-50 dark:bg-slate-950/40 rounded-xl border border-slate-100 dark:border-slate-800/50 space-y-2">
+                                    <div class="flex justify-between items-center text-xs">
+                                        <span class="text-slate-400">สัดส่วนอัตราความสำเร็จเปรียบเทียบ:</span>
+                                        <div class="flex gap-4">
+                                            <span>📋 เชิงจำนวนโครงการ: <strong class="text-luxury-gold">{{ segmentModalData.rate }}%</strong></span>
+                                            <span>💰 เชิงมูลค่าเม็ดเงิน: <strong class="text-emerald-500">{{ segmentModalData.valueRate }}%</strong></span>
+                                        </div>
+                                    </div>
+                                    <div class="w-full bg-slate-200 dark:bg-slate-800 h-4 rounded-full overflow-hidden p-0.5 space-y-0.5">
+                                        <div class="h-1.5 bg-luxury-gold rounded-full transition-all duration-500" :style="{ width: segmentModalData.rate + '%' }"></div>
+                                        <div class="h-1.5 bg-emerald-500 rounded-full transition-all duration-500" :style="{ width: segmentModalData.valueRate + '%' }"></div>
+                                    </div>
+                                </div>
+
+                                <!-- Actual Jobs List (ตารางแสดง "งาน" จริงๆ ทั้งหมดในพอร์ต) -->
+                                <div class="space-y-2">
+                                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                        <i data-lucide="layers" class="w-4 h-4 text-luxury-gold"></i>
+                                        รายชื่อโครงการทั้งหมดภายใต้หมวดหมู่ {{ activeSegmentModal }} ({{ segmentModalData.projects.length }} รายการ)
+                                    </h4>
+                                    <div class="overflow-hidden border border-slate-100 dark:border-slate-800/60 rounded-xl max-h-[250px] overflow-y-auto">
+                                        <table class="w-full text-left text-[11px] border-collapse">
+                                            <thead class="sticky top-0 bg-slate-50 dark:bg-slate-950 z-10 border-b border-slate-100 dark:border-slate-800">
+                                                <tr class="text-slate-400 uppercase font-semibold">
+                                                    <th class="py-2 px-3">ชื่อลูกค้า / รายละเอียดโครงการ</th>
+                                                    <th class="py-2 px-3 text-center">สถานะ</th>
+                                                    <th class="py-2 px-3 text-right">มูลค่ารวม (บาท)</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800/40">
+                                                <tr v-for="p in segmentModalData.projects" :key="p.id" class="hover:bg-slate-50 dark:hover:bg-slate-800/20 text-slate-700 dark:text-slate-300">
+                                                    <td class="py-2.5 px-3">
+                                                        <div class="font-semibold">{{ p.client }}</div>
+                                                        <div class="text-[9px] text-slate-400 font-mono">{{ p.quoteNo }} - {{ p.date }}</div>
+                                                    </td>
+                                                    <td class="py-2.5 px-3 text-center">
+                                                        <span class="px-2 py-0.5 rounded-full text-[9px] font-bold" :class="{
+                                                            'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20': p.status === '1.FINISHED',
+                                                            'bg-blue-500/10 text-blue-400 border border-blue-500/20': p.status === '2.PO',
+                                                            'bg-amber-500/10 text-amber-400 border border-amber-500/20': p.status === '3.PENDING',
+                                                            'bg-purple-500/10 text-purple-400 border border-purple-500/20': p.status === '4.PENDING 2',
+                                                            'bg-rose-500/10 text-rose-400 border border-rose-500/20': p.status === '5.LOST'
+                                                        }">{{ p.status }}</span>
+                                                    </td>
+                                                    <td class="py-2.5 px-3 text-right font-mono text-luxury-gold font-bold">{{ formatNumber(p.value) }}</td>
+                                                </tr>
+                                                <tr v-if="segmentModalData.projects.length === 0">
+                                                    <td colspan="3" class="py-6 text-center text-slate-400">ไม่มีโครงการบันทึกในระบบในขณะนี้</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <!-- Footer -->
+                                <div class="flex justify-end pt-4 border-t border-slate-100 dark:border-slate-800">
+                                    <button @click="activeSegmentModal = null" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-white font-bold text-xs rounded-xl transition-all">
+                                        ปิดหน้าต่างวิเคราะห์เจาะลึก
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </transition>
+
+                    <!-- Strategy sandbox -->
+                    <section class="bg-slate-900 p-5 rounded-2xl shadow-xl border border-slate-800 relative overflow-hidden text-white">
+                        <div class="relative z-10 space-y-4">
+                            <div class="flex items-center gap-2">
+                                <span class="flex h-3 w-3 relative">
+                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
+                                    <span class="relative inline-flex rounded-full h-3 w-3 bg-luxury-gold"></span>
+                                </span>
+                                <h2 class="text-xs uppercase tracking-widest font-bold text-luxury-gold">What-If Strategic Sandbox (จำลองอัตราความสำเร็จในพอร์ต Pending)</h2>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 bg-slate-950/40 p-4 rounded-xl border border-slate-800/40">
+                                <div class="md:col-span-2">
+                                    <div class="flex justify-between text-xs mb-1">
+                                        <span class="text-slate-300">จำลองการปิดการขายจากโครงการที่รออนุมัติล่วงหน้า (Pending Project Conversion Rate)</span>
+                                        <span class="text-luxury-gold font-bold">+{{ simulation.winRateBoost }}% ของพอร์ต Pending</span>
+                                    </div>
+                                    <input type="range" v-model.number="simulation.winRateBoost" min="0" max="100" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-luxury-gold">
+                                    <p class="text-[10px] text-slate-500 mt-1">สไลเดอร์นี้จะจำลองดึงดีลที่รอลุ้นอยู่มาเป็นมูลค่าชนะล่วงหน้าบนกราฟ (ไม่กระทบตารางข้อมูลจริง)</p>
+                                </div>
+                                <div class="flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-800 pl-0 md:pl-6 pt-4 md:pt-0">
+                                    <span class="text-[10px] uppercase text-slate-400 tracking-wider">ประมาณการยอดขายปิดล่วงหน้าที่คาดว่าได้เพิ่ม</span>
+                                    <div class="flex items-baseline gap-2 mt-1">
+                                        <span class="text-2xl font-bold text-emerald-400">{{ formatNumber(simulatedRevenueGain) }} บาท</span>
+                                    </div>
+                                    <span class="text-[10px] text-slate-400 mt-1">จะหนุนยอดขายที่ปิดได้เป็นสำเร็จไปถึง <strong class="text-white">{{ formatNumber(stats.wonValue + simulatedRevenueGain) }} บาท</strong></span>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Graphical Charts Suite (Draggable Layout) -->
+                    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 relative">
+                        
+                        <!-- 1. Target vs Actual vs Cash Collected -->
+                        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-md border border-slate-200/50 dark:border-slate-800/80 flex flex-col transition-all duration-300"
+                             draggable="true" :style="{ order: chartOrders.targetActual }"
+                             @dragstart="onChartDragStart('targetActual', $event)" @dragover="onDragOverChart" @drop="onChartDrop('targetActual', $event)" @dragend="onChartDragEnd">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center justify-between">
+                                <span class="flex items-center gap-1.5 cursor-grab active:cursor-grabbing">
+                                    <i data-lucide="grip-vertical" class="text-luxury-gold w-4 h-4 mr-1"></i>
+                                    เป้าหมายประจำปี VS ปิดยอดได้จริง VS เรียกเก็บเงินได้จริง
+                                </span>
+                                <span class="text-[9px] text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">{{ formatPercent((stats.wonValue / (annualQuotaTarget || 1)) * 100) }} Success</span>
+                            </h3>
+                            <div class="flex-1 min-h-[250px] flex items-center justify-center relative">
+                                <canvas id="targetActualChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- 2. Pipeline Funnel -->
+                        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-md border border-slate-200/50 dark:border-slate-800/80 flex flex-col transition-all duration-300"
+                             draggable="true" :style="{ order: chartOrders.funnel }"
+                             @dragstart="onChartDragStart('funnel', $event)" @dragover="onDragOverChart" @drop="onChartDrop('funnel', $event)" @dragend="onChartDragEnd">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-1.5 cursor-grab active:cursor-grabbing">
+                                <i data-lucide="grip-vertical" class="text-luxury-gold w-4 h-4 mr-1"></i>
+                                Sales Pipeline Funnel (สัดส่วนความคืบหน้าของดีลรวม)
+                            </h3>
+                            <div class="flex-1 min-h-[250px] flex items-center justify-center relative">
+                                <canvas id="funnelChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- 3. Category -->
+                        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-md border border-slate-200/50 dark:border-slate-800/80 flex flex-col transition-all duration-300"
+                             draggable="true" :style="{ order: chartOrders.category }"
+                             @dragstart="onChartDragStart('category', $event)" @dragover="onDragOverChart" @drop="onChartDrop('category', $event)" @dragend="onChartDragEnd">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-1.5 cursor-grab active:cursor-grabbing">
+                                <i data-lucide="grip-vertical" class="text-luxury-gold w-4 h-4 mr-1"></i>
+                                สัดส่วนการกระจายตัวของดีลแบ่งตามกลุ่มผลิตภัณฑ์
+                            </h3>
+                            <div class="flex-1 min-h-[250px] flex items-center justify-center">
+                                <canvas id="categoryChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- 4. Secured Deal Aging (PO ONLY) -->
+                        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-md border border-slate-200/50 dark:border-slate-800/80 flex flex-col transition-all duration-300"
+                             draggable="true" :style="{ order: chartOrders.agingSecured }"
+                             @dragstart="onChartDragStart('agingSecured', $event)" @dragover="onDragOverChart" @drop="onChartDrop('agingSecured', $event)" @dragend="onChartDragEnd">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-1.5 cursor-grab active:cursor-grabbing">
+                                <i data-lucide="grip-vertical" class="text-luxury-gold w-4 h-4 mr-1"></i>
+                                วิเคราะห์ระดับมูลค่ารายดีลที่มีเฉพาะ PO แล้ว (PO Scatter Chart)
+                            </h3>
+                            <div class="flex-1 min-h-[250px] flex items-center justify-center relative">
+                                <canvas id="agingSecuredChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- 5. Pending Deal Aging (PENDING ONLY) -->
+                        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-md border border-slate-200/50 dark:border-slate-800/80 flex flex-col transition-all duration-300"
+                             draggable="true" :style="{ order: chartOrders.agingPending }"
+                             @dragstart="onChartDragStart('agingPending', $event)" @dragover="onDragOverChart" @drop="onChartDrop('agingPending', $event)" @dragend="onChartDragEnd">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-1.5 cursor-grab active:cursor-grabbing">
+                                <i data-lucide="grip-vertical" class="text-luxury-gold w-4 h-4 mr-1"></i>
+                                วิเคราะห์ระดับมูลค่ารายดีลที่อยู่ระหว่าง PENDING (Pending Scatter Chart)
+                            </h3>
+                            <div class="flex-1 min-h-[250px] flex items-center justify-center relative">
+                                <canvas id="agingPendingChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- 6. Win Rate vs Target Project (Grouped Comparison with Interactive Switcher) -->
+                        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-md border border-slate-200/50 dark:border-slate-800/80 flex flex-col transition-all duration-300"
+                             draggable="true" :style="{ order: chartOrders.winRate }"
+                             @dragstart="onChartDragStart('winRate', $event)" @dragover="onDragOverChart" @drop="onChartDrop('winRate', $event)" @dragend="onChartDragEnd">
+                            
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 cursor-grab active:cursor-grabbing">
+                                    <i data-lucide="grip-vertical" class="text-luxury-gold w-4 h-4 mr-1"></i>
+                                    สถิติวิเคราะห์ยอดเสนอขาย เทียบกับ งานที่ได้ใบสั่งซื้อ PO
+                                </h3>
+                                
+                                <!-- Chart 6 Mode Switcher (Jobs vs Value vs Value Percent) -->
+                                <div class="flex bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800 self-end sm:self-auto shrink-0">
+                                    <button @click="setChart6Mode('jobs')" :class="chart6Mode === 'jobs' ? 'bg-luxury-gold text-slate-950 font-bold shadow-md shadow-luxury-gold/15' : 'text-slate-600 dark:text-slate-400 hover:text-luxury-gold'" class="px-2 py-1 text-[10px] rounded-md transition-all font-semibold">จำนวนงาน</button>
+                                    <button @click="setChart6Mode('value')" :class="chart6Mode === 'value' ? 'bg-luxury-gold text-slate-950 font-bold shadow-md shadow-luxury-gold/15' : 'text-slate-600 dark:text-slate-400 hover:text-luxury-gold'" class="px-2 py-1 text-[10px] rounded-md transition-all font-semibold">มูลค่า (บาท)</button>
+                                    <button @click="setChart6Mode('percent')" :class="chart6Mode === 'percent' ? 'bg-luxury-gold text-slate-950 font-bold shadow-md shadow-luxury-gold/15' : 'text-slate-600 dark:text-slate-400 hover:text-luxury-gold'" class="px-2 py-1 text-[10px] rounded-md transition-all font-semibold">% ของมูลค่าสำเร็จ</button>
+                                </div>
+                            </div>
+                            
+                            <p class="text-[10px] text-slate-400 mb-3 italic">
+                                💡 มุมมองปัจจุบัน: <strong class="text-luxury-gold">{{ chart6Mode === 'jobs' ? 'เชิงจำนวนโครงการ (งาน)' : (chart6Mode === 'value' ? 'เชิงมูลค่าเงินลงทุน (บาท)' : 'เปรียบเทียบอัตราส่วนความสำเร็จเชิงมูลค่าเงินสด (%)') }}</strong> &bull; คลิกแท่งกราฟด้านล่างเพื่อเปิดลิสต์วิเคราะห์โครงการจริงทันที
+                            </p>
+                            
+                            <div class="flex-1 min-h-[220px] flex items-center justify-center relative">
+                                <canvas id="winRateChart"></canvas>
+                            </div>
+
+                            <!-- Interactive Dashboard Under-Card Info -->
+                            <div class="mt-4 p-3 bg-slate-50 dark:bg-slate-950/40 rounded-xl border border-slate-100 dark:border-slate-800/60 text-xs flex justify-between items-center">
+                                <span class="text-[10px] uppercase font-bold text-slate-400">คำสั่งด่วน / แตะเจาะลึก:</span>
+                                <div class="flex gap-1.5">
+                                    <button @click="openSegmentModal('Validation')" class="px-2 py-1 bg-blue-500/10 text-blue-400 border border-blue-500/20 text-[10px] font-bold rounded-lg hover:bg-blue-500/20 transition-all">จิ้ม Validation</button>
+                                    <button @click="openSegmentModal('Engineer')" class="px-2 py-1 bg-purple-500/10 text-purple-400 border border-purple-500/20 text-[10px] font-bold rounded-lg hover:bg-purple-500/20 transition-all">จิ้ม Engineer</button>
+                                    <button @click="openSegmentModal('Service')" class="px-2 py-1 bg-amber-500/10 text-amber-400 border border-amber-500/20 text-[10px] font-bold rounded-lg hover:bg-amber-500/20 transition-all">จิ้ม Service</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 7. Client Business Sectors -->
+                        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-md border border-slate-200/50 dark:border-slate-800/80 flex flex-col transition-all duration-300"
+                             draggable="true" :style="{ order: chartOrders.businessType }"
+                             @dragstart="onChartDragStart('businessType', $event)" @dragover="onDragOverChart" @drop="onChartDrop('businessType', $event)" @dragend="onChartDragEnd">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-1.5 cursor-grab active:cursor-grabbing">
+                                <i data-lucide="grip-vertical" class="text-luxury-gold w-4 h-4 mr-1"></i>
+                                กลุ่มประเภทสัดส่วนอุตสาหกรรมธุรกิจลูกค้าหลัก
+                            </h3>
+                            <div class="flex-1 min-h-[250px] flex items-center justify-center">
+                                <canvas id="businessTypeChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- 8. Cumulative YTD -->
+                        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-md border border-slate-200/50 dark:border-slate-800/80 flex flex-col transition-all duration-300"
+                             draggable="true" :style="{ order: chartOrders.cumulative }"
+                             @dragstart="onChartDragStart('cumulative', $event)" @dragover="onDragOverChart" @drop="onChartDrop('cumulative', $event)" @dragend="onChartDragEnd">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-1.5 cursor-grab active:cursor-grabbing">
+                                <i data-lucide="grip-vertical" class="text-luxury-gold w-4 h-4 mr-1"></i>
+                                สรุปแนวสะสมชนะดีลจริงรายปีเทียบกับเส้นเป้าหมายสะสมรายเดือน
+                            </h3>
+                            <div class="flex-1 min-h-[250px] flex items-center justify-center relative">
+                                <canvas id="cumulativeChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- 9. Timeline Trend -->
+                        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-md border border-slate-200/50 dark:border-slate-800/80 flex flex-col transition-all duration-300"
+                             draggable="true" :style="{ order: chartOrders.timeline }"
+                             @dragstart="onChartDragStart('timeline', $event)" @dragover="onDragOverChart" @drop="onChartDrop('timeline', $event)" @dragend="onChartDragEnd">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-1.5 cursor-grab active:cursor-grabbing">
+                                <i data-lucide="grip-vertical" class="text-luxury-gold w-4 h-4 mr-1"></i>
+                                แนวโน้มยอดขายคาดการณ์รายเดือน
+                            </h3>
+                            <div class="flex-1 min-h-[250px] flex items-center justify-center">
+                                <canvas id="timelineChart"></canvas>
+                            </div>
+                        </div>
+                        
+                    </section>
+
+                    <!-- Bottom Live Logs & Editable Watchlist Grid -->
+                    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Custom Watchlist Table -->
+                        <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-md border border-slate-200/50 dark:border-slate-800/80 flex flex-col">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                                <i data-lucide="star" class="text-luxury-gold w-4 h-4"></i> Executive Watchlist (โครงการสำคัญที่ติดตามพิเศษ)
+                            </h3>
+                            <p class="text-[11px] text-slate-500 mt-1 mb-4 flex items-center gap-1">
+                                <i data-lucide="info" class="w-3.5 h-3.5 text-luxury-gold"></i> 
+                                จัดการรายชื่อเฝ้าดูได้โดยกดสัญลักษณ์ <strong class="text-luxury-gold font-bold">⭐ ติดดาวหน้าชื่อโครงการ</strong> ในหน้าตารางที่ 2
+                            </p>
+                            
+                            <div class="overflow-x-auto overflow-y-auto max-h-[330px] flex-1">
+                                <table class="w-full text-left text-[11px] border-collapse">
+                                    <thead class="sticky top-0 bg-white dark:bg-slate-900 z-10">
+                                        <tr class="border-b border-slate-100 dark:border-slate-800 text-slate-400 uppercase font-semibold">
+                                            <th class="py-2 px-2 w-8 text-center"></th>
+                                            <th class="py-2 px-2">ชื่อลูกค้า / โครงการ</th>
+                                            <th class="py-2 px-2 text-center">ประเภท</th>
+                                            <th class="py-2 px-2 text-center">สถานะ</th>
+                                            <th class="py-2 px-2 text-right">มูลค่ารวม</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800/40">
+                                        <tr v-for="item in megaProjects" :key="item.id" class="hover:bg-slate-50 dark:hover:bg-slate-800/20">
+                                            <td class="py-2.5 px-2 text-center">
+                                                <button @click="toggleWatchlist(item)" class="text-luxury-gold hover:opacity-75 transition-opacity" title="นำออกจาก Watchlist">
+                                                    <i data-lucide="star" class="w-3.5 h-3.5 fill-luxury-gold"></i>
+                                                </button>
+                                            </td>
+                                            <td class="py-2.5 px-2 font-bold text-slate-800 dark:text-slate-200">
+                                                <div class="flex flex-col">
+                                                    <span>{{ item.client || 'ทั่วไป' }}</span>
+                                                    <span class="text-[9px] text-slate-500 font-normal truncate max-w-[200px]">{{ item.quoteNo }}</span>
+                                                </div>
+                                            </td>
+                                            <td class="py-2.5 px-2 text-center text-slate-500">{{ item.category }}</td>
+                                            <td class="py-2.5 px-2 text-center">
+                                                <span class="px-2 py-0.5 rounded-full font-bold text-[9px]" :class="{
+                                                    'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30': item.status === '1.FINISHED',
+                                                    'bg-blue-500/10 text-blue-400 border border-blue-500/30': item.status === '2.PO',
+                                                    'bg-amber-500/10 text-amber-400 border border-amber-500/30': item.status === '3.PENDING',
+                                                    'bg-purple-500/10 text-purple-400 border border-purple-500/30': item.status === '4.PENDING 2',
+                                                    'bg-rose-500/10 text-rose-400 border border-rose-500/30': item.status === '5.LOST'
+                                                }">{{ item.status }}</span>
+                                            </td>
+                                            <td class="py-2.5 px-2 text-right font-bold text-slate-900 dark:text-white">{{ formatNumber(item.value) }}</td>
+                                        </tr>
+                                        <tr v-if="megaProjects.length === 0">
+                                            <td colspan="5" class="py-8 text-center text-slate-400 dark:text-slate-500">
+                                                ยังไม่มีโครงการสำคัญใน Watchlist ขณะนี้
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Live Feed -->
+                        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-md border border-slate-200/50 dark:border-slate-800/80 flex flex-col">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-1.5">
+                                <i data-lucide="bell-ring" class="text-luxury-gold w-4 h-4"></i> Executive Live Feed
+                            </h3>
+                            <div class="flex-1 overflow-y-auto max-h-[330px] pr-1 space-y-4">
+                                <div v-for="log in sortedGlobalActivities" :key="log.key" class="flex gap-3 text-xs border-l-2 pl-3 py-1" :class="log.borderClass">
+                                    <div class="flex-1 space-y-1">
+                                        <div class="flex items-center justify-between">
+                                            <span class="font-bold text-slate-900 dark:text-white truncate max-w-[150px]" :title="log.client">{{ log.client || 'ทั่วไป' }}</span>
+                                            <span class="text-[9px] text-slate-400 font-mono">{{ log.date }}</span>
+                                        </div>
+                                        <p class="text-slate-600 dark:text-slate-400 text-[11px] font-medium leading-relaxed">{{ log.text }}</p>
+                                        <div class="flex items-center gap-1.5 text-[9px] text-slate-500">
+                                            <span class="font-mono text-luxury-gold">{{ log.quoteNo }}</span>
+                                            <span>&bull;</span>
+                                            <span>{{ log.category }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div v-if="sortedGlobalActivities.length === 0" class="text-center text-slate-500 py-12">
+                                    ยังไม่มีบันทึกความเคลื่อนไหว
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                </div>
+
+                <!-- PAGE 2: FULL DATA WORKSPACE VIEW -->
+                <div v-show="activePage === 'data'" class="space-y-6">
+                    
+                    <!-- Dynamic Offline CSV Schema Column Mapper -->
+                    <section class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-md border-2 border-indigo-500/30">
+                        <div class="flex items-center gap-2 mb-3 pb-2 border-b border-slate-100 dark:border-slate-800/80">
+                            <i data-lucide="cog" class="w-5 h-5 text-indigo-400 animate-spin"></i>
+                            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
+                                แผงควบคุมกำหนดคอลัมน์นำเข้าจากไฟล์ภายนอก (Manual CSV Column Schema Mapper)
+                            </h3>
+                        </div>
+                        <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+                            เมื่อท่านอัปโหลดไฟล์ CSV เข้ามาระบบจะนำชื่อหัวคอลัมน์มาจับคู่ที่นี่โดยอัตโนมัติ หากข้อมูลคอลัมน์ เช่น <strong>"มูลค่าโครงการ"</strong> หรือ <strong>"เก็บเงินได้จริง"</strong> ไม่ตรง ท่านสามารถเลือกจัดจับคู่ใหม่ได้ทันทีเพื่อป้องกันความคลาดเคลื่อนในการพล็อตแนวโน้มสถิติ:
+                        </p>
+                        
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <div>
+                                <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">📅 วันที่ (Date)</label>
+                                <select v-model="schemaMapping.date" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-2 text-xs outline-none dark:text-white font-mono">
+                                    <option value="">-- ไม่ใช้ / แฟลตค่าดีฟอลต์ --</option>
+                                    <option v-for="h in detectedHeaders" :value="h">{{ h }}</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">🏢 ชื่อลูกค้า / โครงการ</label>
+                                <select v-model="schemaMapping.client" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-2 text-xs outline-none dark:text-white font-mono">
+                                    <option value="">-- ดึงแถวว่างข้าม --</option>
+                                    <option v-for="h in detectedHeaders" :value="h">{{ h }}</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">💰 มูลค่าโครงการ (Value)</label>
+                                <select v-model="schemaMapping.value" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-2 text-xs outline-none dark:text-white font-mono">
+                                    <option value="">-- ตั้งเป็น 0 --</option>
+                                    <option v-for="h in detectedHeaders" :value="h">{{ h }}</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">🟢 เรียกวางบิล / เก็บเงินได้ (Collected)</label>
+                                <select v-model="schemaMapping.collected" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-2 text-xs outline-none dark:text-white font-mono text-emerald-400 font-bold border-emerald-500/30">
+                                    <option value="">-- ตั้งเป็น 0 --</option>
+                                    <option v-for="h in detectedHeaders" :value="h">{{ h }}</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">📁 หมวดหมู่ (Category)</label>
+                                <select v-model="schemaMapping.category" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-2 text-xs outline-none dark:text-white font-mono">
+                                    <option value="">-- บังคับ Validation --</option>
+                                    <option v-for="h in detectedHeaders" :value="h">{{ h }}</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">⚡ สถานะ (Status)</label>
+                                <select v-model="schemaMapping.status" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-2 text-xs outline-none dark:text-white font-mono">
+                                    <option value="">-- บังคับ PENDING --</option>
+                                    <option v-for="h in detectedHeaders" :value="h">{{ h }}</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">📄 เลขเสนอราคา (Quote No)</label>
+                                <select v-model="schemaMapping.quoteNo" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-2 text-xs outline-none dark:text-white font-mono">
+                                    <option value="">-- ออโต้เจน --</option>
+                                    <option v-for="h in detectedHeaders" :value="h">{{ h }}</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">📝 บันทึก/หมายเหตุ (Remark)</label>
+                                <select v-model="schemaMapping.remark" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-2 text-xs outline-none dark:text-white font-mono">
+                                    <option value="">-- ไม่มีบันทึก --</option>
+                                    <option v-for="h in detectedHeaders" :value="h">{{ h }}</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex justify-end gap-2">
+                            <button @click="reprocessCurrentData" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-lg transition-all flex items-center gap-1.5">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                ประมวลผลตารางข้อมูลใหม่ตามเงื่อนไขด้านบน
+                            </button>
+                        </div>
+                    </section>
+                    
+                    <section class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-md border border-slate-200/50 dark:border-slate-800/80 mt-6">
+                        <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
+                                    <i data-lucide="database" class="text-luxury-gold w-4 h-4"></i> ควบคุมความคืบหน้าโครงการรายวัน
+                                </h3>
+                                <p class="text-xs text-slate-500 mt-1">
+                                    คุณสามารถแก้ไขข้อมูลภายในเซลล์ตารางด้านล่างได้ทันที ทุกการพิมพ์จะถูกบันทึกลงเบราว์เซอร์อัตโนมัติและสะท้อนขึ้นหน้ากราฟอย่างทันท่วงที
+                                </p>
+                            </div>
+                            <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+                                <button @click="addNewDataRow" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 shadow-lg shadow-emerald-500/10">
+                                    <i data-lucide="plus-circle" class="w-4 h-4"></i> เพิ่มแถวโครงการใหม่ (+)
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Main Core table -->
+                    <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-md border border-slate-200/50 dark:border-slate-800/80 overflow-hidden mt-6">
+                        <div class="p-6 border-b border-slate-100 dark:border-slate-800/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div>
+                                <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                    <i data-lucide="layers" class="text-luxury-gold w-5 h-5"></i>
+                                    ตารางบันทึกข้อมูลงานท้องถิ่น
+                                </h2>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="text-xs text-slate-400">ขนาดหน้า:</span>
+                                <select v-model="pagination.pageSize" class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs rounded-lg py-1 px-2.5 outline-none dark:text-white">
+                                    <option :value="10">10 แถว</option>
+                                    <option :value="25">25 แถว</option>
+                                    <option :value="50">50 แถว</option>
+                                    <option :value="100">ทั้งหมด</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto w-full">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-slate-50 dark:bg-slate-950/50 border-b border-slate-200 dark:border-slate-800/80 text-slate-400 uppercase tracking-wider font-semibold">
+                                        <th class="py-3 px-2 text-center w-24">วันที่</th>
+                                        <th class="py-3 px-2 w-56">ชื่อลูกค้า / โครงการ</th>
+                                        <th class="py-3 px-2 text-center w-24">ประเภทงาน</th>
+                                        <th class="py-3 px-2 text-center w-32">สถานะ</th>
+                                        <th class="py-3 px-2 text-right w-28 text-luxury-gold">มูลค่าโครงการ</th>
+                                        <th class="py-3 px-2 text-right w-28 text-emerald-500">เก็บเงินวางบิลได้แล้ว</th>
+                                        <th class="py-3 px-2 text-left">บันทึก (Remark)</th>
+                                        <th class="py-3 px-2 text-center w-12">ลบ</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-slate-800/50">
+                                    <tr v-for="item in paginatedData" :key="item.id" class="hover:bg-slate-50 dark:hover:bg-slate-800/20 transition-all duration-200">
+                                        <!-- วันที่ -->
+                                        <td class="py-2 px-1 align-middle">
+                                            <input type="text" v-model="item.date" class="w-full bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-luxury-gold focus:bg-slate-50 dark:focus:bg-slate-950 py-1 px-1 rounded text-center dark:text-white outline-none">
+                                        </td>
+                                        
+                                        <!-- ลูกค้า/รายละเอียด -->
+                                        <td class="py-2 px-1 align-middle">
+                                            <div class="flex items-center gap-1">
+                                                <button @click="toggleWatchlist(item)" class="shrink-0 transition-colors" :class="item.isWatchlist ? 'text-luxury-gold' : 'text-slate-300 dark:text-slate-600 hover:text-luxury-gold'">
+                                                    <i data-lucide="star" class="w-4 h-4" :class="item.isWatchlist ? 'fill-luxury-gold' : ''"></i>
+                                                </button>
+                                                <div class="flex flex-col w-full">
+                                                    <input type="text" v-model="item.client" placeholder="ระบุชื่อลูกค้า..." class="w-full bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-luxury-gold focus:bg-slate-50 dark:focus:bg-slate-950 font-semibold py-0.5 px-1 rounded dark:text-white outline-none">
+                                                    <div class="flex gap-1">
+                                                        <input type="text" v-model="item.quoteNo" placeholder="เลขเอกสาร" class="w-1/3 bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-luxury-gold text-[10px] text-slate-400 py-0.5 px-1 rounded outline-none font-mono">
+                                                        <input type="text" v-model="item.docDetail" placeholder="รายละเอียดเอกสาร..." class="w-2/3 bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-luxury-gold text-[10px] text-slate-400 py-0.5 px-1 rounded outline-none">
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </td>
+
+                                        <!-- หมวดหมู่สินค้า/งาน -->
+                                        <td class="py-2 px-1 align-middle">
+                                            <select v-model="item.category" class="w-full bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-luxury-gold focus:bg-slate-50 dark:focus:bg-slate-950 py-1 px-1 rounded outline-none dark:text-white font-medium text-center">
+                                                <option value="Validation">Validation</option>
+                                                <option value="Engineer">Engineer</option>
+                                                <option value="Service">Service</option>
+                                            </select>
+                                        </td>
+
+                                        <!-- Status -->
+                                        <td class="py-2 px-1 align-middle">
+                                            <select v-model="item.status" :class="{
+                                                'bg-emerald-900/20 text-emerald-400 border-emerald-500/20': item.status === '1.FINISHED',
+                                                'bg-blue-900/20 text-blue-400 border-blue-500/20': item.status === '2.PO',
+                                                'bg-amber-900/20 text-amber-400 border-amber-500/20': item.status === '3.PENDING',
+                                                'bg-purple-900/20 text-purple-400 border-purple-500/20': item.status === '4.PENDING 2',
+                                                'bg-rose-900/20 text-rose-400 border-rose-500/20': item.status === '5.LOST'
+                                            }" class="w-full border py-1 px-1.5 rounded-lg text-[10px] font-extrabold uppercase outline-none bg-slate-50 dark:bg-slate-950">
+                                                <option value="1.FINISHED" class="bg-slate-900 text-emerald-400 font-bold">🟢 FINISHED</option>
+                                                <option value="2.PO" class="bg-slate-900 text-blue-400 font-bold">🔵 PO</option>
+                                                <option value="3.PENDING" class="bg-slate-900 text-amber-400 font-bold">🟡 PENDING (ปีนี้)</option>
+                                                <option value="4.PENDING 2" class="bg-slate-900 text-purple-400 font-bold">🟣 PENDING 2 (ปีหน้า)</option>
+                                                <option value="5.LOST" class="bg-slate-900 text-rose-400 font-bold">🔴 LOST</option>
+                                            </select>
+                                        </td>
+
+                                        <!-- Value -->
+                                        <td class="py-2 px-1 align-middle text-right font-semibold">
+                                            <input type="number" v-model.number="item.value" placeholder="0.00" class="w-full bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-luxury-gold focus:bg-slate-50 dark:focus:bg-slate-950 font-bold text-right py-1 px-1 rounded text-luxury-gold outline-none">
+                                        </td>
+                                        
+                                        <!-- Collected -->
+                                        <td class="py-2 px-1 align-middle text-right font-semibold">
+                                            <input type="number" v-model.number="item.collected" placeholder="0.00" class="w-full bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-luxury-gold focus:bg-slate-50 dark:focus:bg-slate-950 font-bold text-right text-emerald-500 py-1 px-1 rounded outline-none">
+                                        </td>
+
+                                        <!-- Remark -->
+                                        <td class="py-2 px-1 align-middle">
+                                            <input type="text" v-model="item.remark" placeholder="พิมพ์อัปเดตงาน..." class="w-full bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-luxury-gold focus:bg-slate-50 dark:focus:bg-slate-950 py-1 px-2 rounded outline-none dark:text-white text-[11px] italic">
+                                        </td>
+
+                                        <!-- ลบแถว -->
+                                        <td class="py-2 px-1 align-middle text-center">
+                                            <button @click="deleteDataRow(item.id)" class="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 rounded-lg transition-colors" title="ลบแถวนี้">
+                                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+
+                                    <tr v-if="filteredSalesData.length === 0">
+                                        <td colspan="8" class="py-12 text-center text-slate-400 dark:text-slate-500">
+                                            <div class="flex flex-col items-center justify-center">
+                                                <i data-lucide="folder-open" class="w-12 h-12 stroke-1 mb-2"></i>
+                                                <span class="text-sm font-medium">ไม่พบข้อมูลที่ต้องการในระบบ</span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Pagination -->
+                        <div class="p-4 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-50 dark:bg-slate-950/20 text-xs">
+                            <span class="text-slate-400">
+                                แสดงลำดับที่ <strong>{{ paginationRange.start }}</strong> ถึง <strong>{{ paginationRange.end }}</strong> จากทั้งหมด <strong>{{ filteredSalesData.length }}</strong> แถวข้อมูลงาน
+                            </span>
+                            <div class="flex items-center space-x-1" v-if="totalPages > 1">
+                                <button @click="setPage(1)" :disabled="pagination.currentPage === 1" class="px-2 py-1.5 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 border border-slate-200 dark:border-slate-700 disabled:opacity-50"><i data-lucide="chevrons-left" class="w-4 h-4"></i></button>
+                                <button @click="setPage(pagination.currentPage - 1)" :disabled="pagination.currentPage === 1" class="px-2 py-1.5 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 border border-slate-200 dark:border-slate-700 disabled:opacity-50"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                                <button v-for="page in totalPages" :key="page" @click="setPage(page)" class="px-3.5 py-1.5 rounded font-semibold border transition-all" :class="pagination.currentPage === page ? 'bg-luxury-gold text-slate-950 border-luxury-gold' : 'bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'">{{ page }}</button>
+                                <button @click="setPage(pagination.currentPage + 1)" :disabled="pagination.currentPage === totalPages" class="px-2 py-1.5 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 border border-slate-200 dark:border-slate-700 disabled:opacity-50"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                                <button @click="setPage(totalPages)" :disabled="pagination.currentPage === totalPages" class="px-2 py-1.5 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 border border-slate-200 dark:border-slate-700 disabled:opacity-50"><i data-lucide="chevrons-right" class="w-4 h-4"></i></button>
+                            </div>
+                        </div>
+                    </section>
+
+                </div>
+
+            </main>
+
+            <!-- Global Footer -->
+            <footer class="bg-slate-100 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-900 py-6 px-8 text-center text-xs text-slate-400 space-y-2 mt-12">
+                <p>รายงานข้อมูลสรุปทางการเงินเพื่อนำเสนอต่อหน้าประชุมบอร์ดบริหาร ICE ENGINEERING เท่านั้น</p>
+                <p class="font-mono text-[10px] tracking-widest text-luxury-gold uppercase">CONFIDENTIAL & EXECUTIVE DECISION ENGINE BOARDROOM &copy; 2026</p>
+            </footer>
+        </div>
+
+    </div>
+
+    <script>
+        // High-fidelity Safe Memory-Storage Helper to bypass local storage sandbox exceptions
+        const safeStorage = {
+            memoryDb: {},
+            getItem(key) {
+                try {
+                    return window.localStorage.getItem(key);
+                } catch (e) {
+                    console.warn('[SafeStorage] LocalStorage read blocked. Operating in offline memory mode.', e);
+                    return this.memoryDb[key] || null;
+                }
+            },
+            setItem(key, value) {
+                try {
+                    window.localStorage.setItem(key, value);
+                } catch (e) {
+                    console.warn('[SafeStorage] LocalStorage write blocked. Saved in temporary session memory.', e);
+                    this.memoryDb[key] = String(value);
+                }
+            }
+        };
+
+        const { createApp, ref, computed, onMounted, onUpdated, watch, nextTick } = Vue;
+
+        const FALLBACK_SALE_REPORT = [
+            { id: 1, date: "2/25/2026", docDetail: "Q-ICE-ENG-2026-016-งานปรับปรุงระบบปรับอากาศและระบายอากาศ- รพ.ศรีนครินทร์ ขอนแก่น - ชั้น G,2 - Rv.4.pdf", quoteNo: "Q-ICE-ENG-2026-016", client: "ศูนย์หัวใจสิริกิติ์ ภาคตะวันออกเฉียงเหนือ มหาวิทยาลัยขอนแก่น", businessType: "โรงพยาบาล", category: "Engineer", status: "1.FINISHED", value: 443141.38, collected: 443141.38, remark: "" },
+            { id: 2, date: "1/12/2026", docDetail: "Q-ICE-ENG-2026-004- Implovement Project - Rajburi Sugar", quoteNo: "Q-ICE-ENG-2026-004", client: "Rajburi Sugar ตึก S&A", businessType: "ตึกอาคารสำนักงาน", category: "Engineer", status: "1.FINISHED", value: 185390.00, collected: 185390.00, remark: "" },
+            { id: 3, date: "1/5/2026", docDetail: "Q-ICE-VAL-2026-012-โรงพยาบาลรัตนประชารักษ์ - VAL - Rv.1.pdf", quoteNo: "Q-ICE-VAL-2026-012", client: "โรงพยาบาลรัตนประชารักษ์", businessType: "โรงพยาบาล", category: "Validation", status: "1.FINISHED", value: 30000.00, collected: 30000.00, remark: "" },
+            { id: 4, date: "2/11/2026", docDetail: "Q-ICE-ENG-2026-018 - งานติดตั้งเครื่องเติมอากาศ ERV - บริษัท เกคโค สตูดิโอ คอมเพล็กซ์ จำกัด.pdf", quoteNo: "Q-ICE-ENG-2026-018", client: "เกคโค สตูดิโอ คอมเพล็กซ์ จำกัด", businessType: "ผู้รับเหมา", category: "Engineer", status: "1.FINISHED", value: 22900.00, collected: 22900.00, remark: "" },
+            { id: 5, date: "1/5/2026", docDetail: "Q-ICE-VAL-2026-032-บริษัท บางกอกฟอร์ซเทค จำกัด-OLT 1.pdf", quoteNo: "Q-ICE-VAL-2026-032", client: "บริษัท บางกอกฟอร์ซเทค จำกัด", businessType: "ผู้รับเหมา", category: "Validation", status: "1.FINISHED", value: 10000.00, collected: 10000.00, remark: "" },
+            { id: 6, date: "1/5/2026", docDetail: "Q-ICE-VAL-2026-087-AFL DPT THM.pdf", quoteNo: "Q-ICE-VAL-2026-087", client: "ลูกค้าบ้านที่มีปัญหากับ SCG", businessType: "ลูกค้า", category: "Validation", status: "1.FINISHED", value: 10000.00, collected: 10000.00, remark: "" },
+            { id: 7, date: "5/28/2026", docDetail: "Q-ICE-ENG-2026-038-PM OR5-รพ.ราชธานี", quoteNo: "Q-ICE-ENG-2026-038", client: "โรงพยาบาลราชธานี", businessType: "โรงพยาบาล", category: "Engineer", status: "1.FINISHED", value: 13674.60, collected: 13674.60, remark: "" },
+            { id: 8, date: "4/6/2026", docDetail: "Q-ICE-VAL-2026-088-บริษัท เกรทเทส อินโนเวชั่น จำกัด-CathLab รพ.ตำรวจ -Duct.pdf", quoteNo: "Q-ICE-VAL-2026-088", client: "บริษัท เกรทเทส อินโนเวชั่น จำกัด", businessType: "ผู้รับเหมา", category: "Validation", status: "1.FINISHED", value: 18000.00, collected: 18000.00, remark: "" },
+            { id: 9, date: "5/7/2026", docDetail: "Q-ICE-ENG-2026-021-บริษัท ดีพลัส ทูเก็ตเตอร์ จำกัด (สำนักงานใหญ่) สร้างห้อง Cleanroom ISO1000 - Rv.5.pdf", quoteNo: "Q-ICE-ENG-2026-021", client: "บริษัท ดีพลัส ทูเก็ตเตอร์", businessType: "โรงงาน", category: "Engineer", status: "2.PO", value: 3428900.00, collected: 3000000.00, remark: "ส่งสัญญาเรียบร้อย รอลูกค้าส่งกลับมาทำอากร" },
+            { id: 10, date: "5/1/2024", docDetail: "ICE0102024Rv.3", quoteNo: "ICE0102024Rv.3", client: "บ.ไตร-เอ็น", businessType: "ผู้รับเหมา", category: "Validation", status: "2.PO", value: 2300000.00, collected: 1472000.00, remark: "" },
+            { id: 11, date: "5/24/2026", docDetail: "Q-ICE-ENG-2026-034-บริษัท ดีพลัส ทูเก็ตเตอร์ จำกัด (สำนักงานใหญ่) ก่อสร้างลิฟต์ขนส่งของ.pdf", quoteNo: "Q-ICE-ENG-2026-034", client: "บริษัท ดีพลัส ทูเก็ตเตอร์", businessType: "โรงงาน", category: "Engineer", status: "2.PO", value: 800000.00, collected: 0, remark: "" },
+            { id: 12, date: "2/8/2025", docDetail: "Q-ICE-VAL-2025-043- AAE Engineering (Thailand).,Ltd.-TAB - Rv.1", quoteNo: "Q-ICE-VAL-2025-043", client: "บริษัท เอเออี เอ็นจิเนียริ่ง (ประเทศทไทย) จำกัด", businessType: "ผู้รับเหมา", category: "Validation", status: "2.PO", value: 510000.00, collected: 281050.00, remark: "" },
+            { id: 13, date: "5/29/2026", docDetail: "Q-ICE-ENG-2026-036- TYK Filters-Negative presure Controller - Rv.1.pdf", quoteNo: "Q-ICE-ENG-2026-036", client: "TYK FILTERS CO., LTD", businessType: "โรงงาน", category: "Engineer", status: "2.PO", value: 360000.00, collected: 0, remark: "" },
+            { id: 14, date: "5/24/2026", docDetail: "Q-ICE-ENG-2026-029- PM AHU and Chiller - Rajburi Sugar - Rv.1.pdf", quoteNo: "Q-ICE-ENG-2026-029", client: "Rajburi Sugar ตึก S&A", businessType: "ตึกอาคารสำนักงาน", category: "Engineer", status: "2.PO", value: 350000.00, collected: 0, remark: "" },
+            { id: 15, date: "5/29/2026", docDetail: "Q-ICE-ENG-2026-035-บริษัท ดีพลัส ทูเก็ตเตอร์ จำกัด (สำนักงานใหญ่) งานก่อสร้างผนังและลมกลับ ชั้น 2 - Rv.1.pdf", quoteNo: "Q-ICE-ENG-2026-034", client: "บริษัท ดีพลัส ทูเก็ตเตอร์", businessType: "โรงงาน", category: "Engineer", status: "2.PO", value: 260000.00, collected: 0, remark: "" },
+            { id: 16, date: "12/25/2025", docDetail: "Q-ICE-SER-2025-041-โรงพยาบาลราชธานี - Maintenance Negative Pressure Room 4 ห้อง - Rv.2.pdf", quoteNo: "Q-ICE-SER-2025-041", client: "โรงพยาบาลราชธานี", businessType: "โรงพยาบาล", category: "Service", status: "2.PO", value: 250000.00, collected: 125000.00, remark: "" },
+            { id: 17, date: "3/12/2026", docDetail: "Q-ICE-ENG-2025-029 - Maintenance ระบบ FAU 1 เครื่อง และ FFU 6 เครื่อง รพ.กระทุ่มแบน Rv.10.pdf", quoteNo: "Q-ICE-ENG-2025-029", client: "โรงพยาบาลกระทุ่มแบน", businessType: "โรงพยาบาล", category: "Service", status: "2.PO", value: 205000.00, collected: 0, remark: "" },
+            { id: 18, date: "5/14/2026", docDetail: "Q-ICE-SER-2026-021-โรงพยาบาลราชธานี - PM OR 3 Room - Rv.1", quoteNo: "Q-ICE-SER-2026-021", client: "โรงพยาบาลราชธานี", businessType: "โรงพยาบาล", category: "Service", status: "2.PO", value: 119500.00, collected: 0, remark: "" },
+            { id: 19, date: "5/29/2026", docDetail: "Q-ICE-ENG-2026-033- Overhaul air cooled chiller - Rajburi Sugar - Rv.2.pdf", quoteNo: "Q-ICE-ENG-2026-029", client: "Rajburi Sugar ตึก S&A", businessType: "ตึกอาคารสำนักงาน", category: "Engineer", status: "2.PO", value: 19500.00, collected: 0, remark: "" },
+            { id: 20, date: "6/12/2026", docDetail: "Q-ICE-ENG-2026-039-งานเปลี่ยนฉนวน AHU Cooridoor OR-ชั้น 4 - Rv.1.pdf", quoteNo: "Q-ICE-ENG-2026-039", client: "ศูนย์หัวใจสิริกิติ์ ภาคตะวันออกเฉียงเหนือ มหาวิทยาลัยขอนแก่น", businessType: "โรงพยาบาล", category: "Engineer", status: "3.PENDING", value: 1755360.00, collected: 0, remark: "" },
+            { id: 21, date: "10/12/2026", docDetail: "Q-ICE-ENG-2026-085-งานติดตั้งระบายอากาศสำหรับงบปีหน้า", quoteNo: "Q-ICE-ENG-2026-085", client: "สำนักงานทรัพย์สินส่วนพระมหากษัตริย์", businessType: "หน่วยงานราชการ", category: "Engineer", status: "4.PENDING 2", value: 1200000.00, collected: 0, remark: "แผนงานปีงบประมาณถัดไป" },
+            { id: 22, date: "11/05/2026", docDetail: "Q-ICE-VAL-2026-092-งานทดสอบประสิทธิภาพห้องผ่าตัดงบปีหน้า", quoteNo: "Q-ICE-VAL-2026-092", client: "โรงพยาบาลศิริราช ปิยมหาราชการุณย์", businessType: "โรงพยาบาล", category: "Validation", status: "4.PENDING 2", value: 450000.00, collected: 0, remark: "แผนงานปีงบประมาณถัดไป" },
+            { id: 23, date: "3/2/2026", docDetail: "Q-ICE-VAL-2026-011-powerline engineering public co. Ltd.pdf", quoteNo: "Q-ICE-VAL-2026-011", client: "Powerline engineering public co.ltd", businessType: "ผู้รับเหมา", category: "Validation", status: "5.LOST", value: 399000.00, collected: 0, remark: "" },
+            { id: 24, date: "2/4/2026", docDetail: "Q-ICE-VAL-2026-038-บริษัท ดี กัญญ์ กรุ๊ป จำกัด - TAB.pdf", quoteNo: "Q-ICE-VAL-2026-038", client: "บริษัท ดี กัญญ์ กรุ๊ป จำกัด", businessType: "ผู้รับเหมา", category: "Validation", status: "5.LOST", value: 254800.00, collected: 0, remark: "" }
+        ];
+
+        // Robust Date Parser to prevent split/parsing crashes
+        function parseRobustDate(dateInput) {
+            if (!dateInput) return null;
+            const str = String(dateInput).trim();
+            if (!str) return null;
+
+            let year = new Date().getFullYear();
+            let month = 0; 
+            let day = 1;
+
+            const parts = str.split(/[\/\-]/);
+            if (parts.length === 3) {
+                if (parts[0].length === 4) {
+                    year = parseInt(parts[0], 10);
+                    month = parseInt(parts[1], 10) - 1;
+                    day = parseInt(parts[2], 10);
+                } else {
+                    const p0 = parseInt(parts[0], 10);
+                    const p1 = parseInt(parts[1], 10);
+                    const p2 = parseInt(parts[2], 10);
+
+                    if (p0 > 12) {
+                        day = p0;
+                        month = p1 - 1;
+                        year = p2;
+                    } else {
+                        month = p0 - 1;
+                        day = p1;
+                        year = p2;
+                    }
+                }
+            } else if (parts.length === 2) {
+                const p0 = parseInt(parts[0], 10);
+                const p1 = parseInt(parts[1], 10);
+                if (p1 > 12) {
+                    month = p0 - 1;
+                    year = p1;
+                } else {
+                    month = p0 - 1;
+                    day = p1;
+                }
+            } else {
+                const d = new Date(str);
+                if (!isNaN(d.getTime())) {
+                    return d;
+                }
+                return null;
+            }
+
+            if (year > 2400) {
+                year -= 543;
+            }
+
+            const d = new Date(year, month, day);
+            return isNaN(d.getTime()) ? null : d;
+        }
+
+        // Smart extractor to grab client name when client column is empty
+        function cleanClientFromDocDetail(doc) {
+            if (!doc) return "ไม่ระบุชื่อลูกค้า";
+            let clean = String(doc).trim();
+            clean = clean.replace(/^Q-ICE-[A-Z0-9\-]+\s*-\s*/i, '');
+            clean = clean.replace(/^Q-ICE-[A-Z0-9\-]+/i, '');
+            clean = clean.replace(/\.pdf$/i, '');
+            clean = clean.replace(/\s*-\s*Rv\.\d+$/i, '');
+            clean = clean.replace(/\s*Rv\.\d+$/i, '');
+            return clean.trim() || doc;
+        }
+
+        const app = createApp({
+            setup() {
+                const isDarkMode = ref(true);
+                const activePage = ref(safeStorage.getItem('ice_active_page') || 'dashboard');
+                const salesData = ref([]);
+                const isDragging = ref(false);
+                const fileInput = ref(null);
+
+                const annualQuotaTarget = ref(Number(safeStorage.getItem('ice_annual_target')) || 30000000); 
+
+                // Dynamic KPI Breakdown Modal State (Boxes top)
+                const activeKpiDetail = ref(null); 
+
+                // Segment specific Detail Modal State (Chart Click)
+                const activeSegmentModal = ref(null); 
+
+                // Chart 6 Mode Switcher State ('jobs', 'value', 'percent')
+                const chart6Mode = ref('jobs');
+
+                const detectedHeaders = ref([]);
+                const rawParsedRows = ref([]); 
+                const schemaMapping = ref({
+                    date: 'วันที่ (Date)',
+                    docDetail: 'รายละเอียดเอกสาร',
+                    quoteNo: 'เลขที่ใบเสนอราคา',
+                    client: 'ชื่อลูกค้า/โครงการ',
+                    businessType: 'ประเภทธุรกิจลูกค้า',
+                    category: 'หมวดหมู่สินค้า/งาน',
+                    status: 'สถานะ',
+                    value: 'มูลค่าโครงการ',
+                    collected: 'เก็บเงินหรือวางบิลได้',
+                    remark: 'บันทึกการอัปเดตงาน'
+                });
+
+                const syncAudit = ref({
+                    totalRows: 0,
+                    processedRows: 0,
+                    skippedRows: 0
+                });
+
+                const chartOrders = ref({
+                    targetActual: 1, funnel: 2, category: 3, agingSecured: 4, agingPending: 5, winRate: 6, businessType: 7, cumulative: 8, timeline: 9
+                });
+                
+                const savedOrders = safeStorage.getItem('ice_chart_orders');
+                if (savedOrders) {
+                    try { chartOrders.value = JSON.parse(savedOrders); } catch (e) {}
+                }
+
+                const draggedChartId = ref(null);
+
+                const onChartDragStart = (chartId, event) => {
+                    draggedChartId.value = chartId;
+                    if (event.dataTransfer) {
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('text/plain', chartId);
+                    }
+                };
+
+                const onDragOverChart = (event) => {
+                    if (event.preventDefault) event.preventDefault();
+                    return false;
+                };
+
+                const onChartDrop = (targetChartId, event) => {
+                    if (event.preventDefault) event.preventDefault();
+                    const sourceChartId = draggedChartId.value;
+                    if (sourceChartId && sourceChartId !== targetChartId) {
+                        const sourceOrder = chartOrders.value[sourceChartId];
+                        const targetOrder = chartOrders.value[targetChartId];
+                        chartOrders.value[sourceChartId] = targetOrder;
+                        chartOrders.value[targetChartId] = sourceOrder;
+                        safeStorage.setItem('ice_chart_orders', JSON.stringify(chartOrders.value));
+                    }
+                };
+
+                const onChartDragEnd = () => { draggedChartId.value = null; };
+
+                const notification = ref({ show: false, message: '' });
+
+                const triggerNotification = (message) => {
+                    notification.value.message = message;
+                    notification.value.show = true;
+                    setTimeout(() => { notification.value.show = false; }, 4000);
+                    refreshIcons();
+                };
+                
+                const refreshIcons = () => {
+                    setTimeout(() => {
+                        try {
+                            if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+                                lucide.createIcons();
+                            }
+                        } catch (e) {
+                            console.warn('Lucide icons render issue:', e);
+                        }
+                    }, 50);
+                };
+
+                const switchPage = (pageName) => {
+                    activePage.value = pageName;
+                    safeStorage.setItem('ice_active_page', pageName);
+                    if (pageName === 'dashboard') {
+                        nextTick(() => { updateCharts(); });
+                    }
+                    refreshIcons();
+                };
+
+                // Helper to change Chart 6 Mode and dynamically trigger redraw
+                const setChart6Mode = (mode) => {
+                    chart6Mode.value = mode;
+                    nextTick(() => {
+                        updateCharts();
+                    });
+                };
+
+                const filters = ref({ search: '', status: 'ALL', category: 'ALL', businessType: 'ALL' });
+                const simulation = ref({ winRateBoost: 0 });
+                const pagination = ref({ currentPage: 1, pageSize: 10 });
+
+                let categoryChart, businessTypeChart, timelineChart, targetActualChart, funnelChart, winRateChart, agingSecuredChart, agingPendingChart, cumulativeChart;
+
+                const saveToLocal = () => {
+                    safeStorage.setItem('ice_sales_simulation_data_v9', JSON.stringify(salesData.value));
+                };
+
+                const loadLocalOrEmbeddedData = () => {
+                    const localData = safeStorage.getItem('ice_sales_simulation_data_v9');
+                    if (localData) {
+                        try {
+                            salesData.value = JSON.parse(localData);
+                            return;
+                        } catch (e) {}
+                    }
+                    resetToDefaultData(true);
+                };
+
+                const resetToDefaultData = (silent = false) => {
+                    salesData.value = FALLBACK_SALE_REPORT.map(item => ({
+                        ...item,
+                        isWatchlist: item.value >= 300000
+                    }));
+                    saveToLocal();
+                    nextTick(() => { updateCharts(); });
+                    if (silent !== true) {
+                        triggerNotification('คืนค่าข้อมูลโครงการตัวอย่าง 24 รายการสำเร็จ!');
+                    }
+                };
+
+                const clearAllData = () => {
+                    salesData.value = [];
+                    saveToLocal();
+                    nextTick(() => { updateCharts(); });
+                    triggerNotification('ล้างข้อมูลทั้งหมดในตารางเรียบร้อยแล้ว!');
+                };
+
+                const autoMapColumns = (headers) => {
+                    const matchField = (targetKeywords) => {
+                        const cleanStr = s => s.toLowerCase().replace(/[^a-z0-9ก-๙]/g, '');
+                        const targets = targetKeywords.map(cleanStr);
+                        
+                        for (let h of headers) {
+                            if (targets.includes(cleanStr(h))) return h;
+                        }
+                        for (let h of headers) {
+                            const cleanedH = cleanStr(h);
+                            if (targets.some(t => cleanedH.includes(t) || t.includes(cleanedH))) return h;
+                        }
+                        return '';
+                    };
+
+                    if (!schemaMapping.value.client || !headers.includes(schemaMapping.value.client)) {
+                        schemaMapping.value.date = matchField(['วันที่', 'date', 'วัน']);
+                        schemaMapping.value.docDetail = matchField(['รายละเอียดเอกสาร', 'รายละเอียด', 'description', 'detail']);
+                        schemaMapping.value.quoteNo = matchField(['เลขที่ใบเสนอราคา', 'เลขที่เอกสาร', 'เลขที่', 'quote', 'quotation', 'no']);
+                        schemaMapping.value.client = matchField(['ชื่อลูกค้า/โครงการ', 'ชื่อลูกค้า', 'ลูกค้า', 'โครงการ', 'client', 'customer', 'project']);
+                        schemaMapping.value.businessType = matchField(['ประเภทธุรกิจลูกค้า', 'ประเภทธุรกิจ', 'business type', 'sector', 'business']);
+                        schemaMapping.value.category = matchField(['หมวดหมู่สินค้า/งาน', 'หมวดหมู่', 'ประเภทงาน', 'category', 'segment', 'type']);
+                        schemaMapping.value.status = matchField(['สถานะ', 'status', 'stage']);
+                        schemaMapping.value.value = matchField(['มูลค่าโครงการ', 'มูลค่า', 'วงเงิน', 'ราคา', 'value', 'amount', 'price']);
+                        schemaMapping.value.collected = matchField(['เก็บเงินหรือวางบิลได้', 'เก็บเงิน', 'วางบิล', 'รับชำระ', 'collected', 'paid', 'billed']);
+                        schemaMapping.value.remark = matchField(['บันทึกการอัปเดตงาน', 'หมายเหตุ', 'remark', 'บันทึก', 'note']);
+                    }
+                };
+
+                const processRawRowsToDataset = (silent = false) => {
+                    const headers = detectedHeaders.value;
+                    const rawRows = rawParsedRows.value;
+                    const map = schemaMapping.value;
+
+                    const cleanNumericValue = (val) => {
+                        if (val === null || val === undefined || String(val).trim() === '') return 0;
+                        const cleaned = String(val).replace(/[^0-9.-]/g, '');
+                        const num = parseFloat(cleaned);
+                        return !isNaN(num) ? num : 0;
+                    };
+
+                    let processedCount = 0;
+                    let skippedCount = 0;
+
+                    const parsedDataset = rawRows.map((row, index) => {
+                        const getCellValue = (schemaFieldName) => {
+                            const colName = map[schemaFieldName];
+                            if (!colName) return '';
+                            const idx = headers.indexOf(colName);
+                            return idx !== -1 ? String(row[idx] || '').trim() : '';
+                        };
+
+                        const isRowEmpty = row.every(cell => !cell || String(cell).trim() === '');
+                        if (isRowEmpty) {
+                            skippedCount++;
+                            return null;
+                        }
+
+                        let client = getCellValue('client');
+                        const docDetail = getCellValue('docDetail');
+                        const quoteNo = getCellValue('quoteNo');
+                        const value = cleanNumericValue(getCellValue('value'));
+                        const collected = cleanNumericValue(getCellValue('collected'));
+                        const date = getCellValue('date') || new Date().toLocaleDateString('th-TH');
+                        const businessType = getCellValue('businessType') || 'ทั่วไป';
+                        const remark = getCellValue('remark');
+
+                        if (!client) {
+                            if (docDetail) {
+                                client = cleanClientFromDocDetail(docDetail);
+                            } else if (quoteNo) {
+                                client = "โครงการ " + quoteNo;
+                            } else if (value > 0) {
+                                client = "โครงการไม่ระบุชื่อ";
+                            } else {
+                                skippedCount++;
+                                return null;
+                            }
+                        }
+
+                        const categoryRaw = getCellValue('category');
+                        let category = 'Validation';
+                        if (categoryRaw.toLowerCase().includes('eng') || categoryRaw.includes('วิศว') || categoryRaw.includes('ติดตั้ง')) category = 'Engineer';
+                        else if (categoryRaw.toLowerCase().includes('ser') || categoryRaw.includes('บริก') || categoryRaw.includes('บำรุง')) category = 'Service';
+
+                        const statusRaw = getCellValue('status').toUpperCase();
+                        let status = '3.PENDING';
+                        
+                        if (statusRaw.includes('FINISH') || statusRaw === '1' || statusRaw.includes('สำเร็จ')) {
+                            status = '1.FINISHED';
+                        } else if (statusRaw.includes('PO') || statusRaw === '2' || statusRaw.includes('ใบสั่งซื้อ')) {
+                            status = '2.PO';
+                        } else if (statusRaw.includes('PENDING 2') || statusRaw.includes('PENDING2') || statusRaw === '4' || statusRaw.includes('งบปีหน้า') || statusRaw.includes('ปีงบประมาณหน้า')) {
+                            status = '4.PENDING 2';
+                        } else if (statusRaw.includes('PENDING') || statusRaw === '3' || statusRaw.includes('รอพิจารณา')) {
+                            status = '3.PENDING';
+                        } else if (statusRaw.includes('LOST') || statusRaw === '5' || statusRaw.includes('พลาดดีล')) {
+                            status = '5.LOST';
+                        }
+
+                        processedCount++;
+
+                        return {
+                            id: index + 1,
+                            date,
+                            docDetail,
+                            quoteNo: quoteNo || `Q-ICE-GEN-${index}`,
+                            client,
+                            businessType,
+                            category,
+                            status,
+                            value,
+                            collected,
+                            remark,
+                            isWatchlist: (value >= 300000)
+                        };
+                    }).filter(item => item !== null);
+
+                    if (parsedDataset.length > 0) {
+                        salesData.value = parsedDataset;
+                        saveToLocal();
+
+                        syncAudit.value.processedRows = processedCount;
+                        syncAudit.value.skippedRows = skippedCount;
+                        nextTick(() => { updateCharts(); });
+                        if (!silent) triggerNotification(`ประมวลผลจัดรูปแบบคอลัมน์สำเร็จ! แสดงผลครบถ้วน ${parsedDataset.length} แถว`);
+                    } else {
+                        triggerNotification('เกิดข้อผิดพลาด: ตรวจสอบความเข้ากันได้ของชื่อหัวตารางไฟล์นำเข้า');
+                    }
+                };
+
+                const reprocessCurrentData = () => {
+                    if (rawParsedRows.value.length === 0) {
+                        triggerNotification('กรุณาอัปโหลดไฟล์ (.csv) เพื่อประมวลผลชุดหัวคอลัมน์ใหม่');
+                        return;
+                    }
+                    processRawRowsToDataset(false);
+                };
+
+                const triggerFileInput = () => { if (fileInput.value) fileInput.value.click(); };
+                const onDragOver = () => { isDragging.value = true; };
+                const onDragLeave = () => { isDragging.value = false; };
+                const onFileDrop = (event) => {
+                    isDragging.value = false;
+                    const files = event.dataTransfer.files;
+                    if (files.length > 0 && files[0].name.endsWith('.csv')) processOfflineCSV(files[0]);
+                };
+
+                const handleCSVUpload = (event) => {
+                    const file = event.target.files[0];
+                    if (file) processOfflineCSV(file);
+                };
+
+                const processOfflineCSV = (file) => {
+                    Papa.parse(file, {
+                        header: false,
+                        skipEmptyLines: 'greedy',
+                        complete: (results) => {
+                            const rawRowsList = results.data;
+                            if (rawRowsList.length > 0) {
+                                let detectedHeaderIdx = 0;
+                                const keywordSignatures = ['วันที่', 'สถานะ', 'ลูกค้า', 'โครงการ', 'มูลค่า', 'value', 'status', 'date'];
+                                for (let i = 0; i < Math.min(rawRowsList.length, 15); i++) {
+                                    const row = rawRowsList[i];
+                                    const hasKeywords = row.some(cell => {
+                                        if (!cell) return false;
+                                        return keywordSignatures.some(kw => String(cell).toLowerCase().includes(kw));
+                                    });
+                                    if (hasKeywords) {
+                                        detectedHeaderIdx = i;
+                                        break;
+                                    }
+                                }
+
+                                const rawHeaders = rawRowsList[detectedHeaderIdx].map(h => String(h || '').trim());
+                                detectedHeaders.value = rawHeaders.filter(h => h !== '');
+                                autoMapColumns(rawHeaders);
+                                rawParsedRows.value = rawRowsList.slice(detectedHeaderIdx + 1);
+                                syncAudit.value.totalRows = rawRowsList.length;
+
+                                processRawRowsToDataset(false);
+                            }
+                        }
+                    });
+                };
+
+                const addNewDataRow = () => {
+                    const newRow = {
+                        id: Date.now(),
+                        date: new Date().toLocaleDateString('th-TH'),
+                        docDetail: "โปรเจกต์งานเพิ่มใหม่",
+                        quoteNo: `Q-ICE-ENG-${new Date().getFullYear()}-${Math.floor(Math.random() * 900) + 100}`,
+                        client: "ลูกค้าเพิ่มใหม่",
+                        businessType: "โรงพยาบาล",
+                        category: "Engineer",
+                        status: "3.PENDING",
+                        value: 500000.00,
+                        collected: 0,
+                        remark: "เพิ่มจากแดชบอร์ด",
+                        isWatchlist: true
+                    };
+                    salesData.value.unshift(newRow);
+                    triggerNotification('เพิ่มแถวโครงการใหม่สำเร็จแล้ว!');
+                };
+
+                const deleteDataRow = (rowId) => {
+                    salesData.value = salesData.value.filter(item => item.id !== rowId);
+                    triggerNotification('ลบโครงการเรียบร้อยแล้ว');
+                };
+
+                const clearFilters = () => {
+                    filters.value.search = '';
+                    filters.value.status = 'ALL';
+                    filters.value.category = 'ALL';
+                    filters.value.businessType = 'ALL';
+                };
+
+                const hasActiveFilters = computed(() => {
+                    return filters.value.search !== '' || filters.value.status !== 'ALL' || filters.value.category !== 'ALL' || filters.value.businessType !== 'ALL';
+                });
+
+                const uniqueBusinessTypes = computed(() => {
+                    const types = salesData.value.map(item => item.businessType).filter(Boolean);
+                    return [...new Set(types)].sort();
+                });
+
+                const filteredSalesData = computed(() => {
+                    return salesData.value.filter(item => {
+                        const searchLower = filters.value.search.toLowerCase();
+                        const matchesSearch = !filters.value.search || 
+                            (item.client && item.client.toLowerCase().includes(searchLower)) ||
+                            (item.quoteNo && item.quoteNo.toLowerCase().includes(searchLower));
+                        
+                        const matchesStatus = filters.value.status === 'ALL' || item.status === filters.value.status;
+                        const matchesCategory = filters.value.category === 'ALL' || item.category === filters.value.category;
+                        const matchesBusinessType = filters.value.businessType === 'ALL' || item.businessType === filters.value.businessType;
+                        
+                        return matchesSearch && matchesStatus && matchesCategory && matchesBusinessType;
+                    }).sort((a, b) => {
+                        const statusOrder = { '1.FINISHED': 1, '2.PO': 2, '3.PENDING': 3, '4.PENDING 2': 4, '5.LOST': 5 };
+                        const orderA = statusOrder[a.status] || 99;
+                        const orderB = statusOrder[b.status] || 99;
+                        return orderA - orderB || b.id - a.id;
+                    });
+                });
+
+                const dataForChartsAndStats = computed(() => {
+                    const wrBoost = simulation.value.winRateBoost / 100;
+                    return filteredSalesData.value.map(item => {
+                        let simStatus = item.status;
+                        if (item.status === '3.PENDING' && wrBoost > 0) {
+                            const hash = Math.abs(Math.sin(item.id)) % 1;
+                            if (hash <= wrBoost) {
+                                simStatus = '2.PO';
+                            }
+                        }
+                        return { ...item, status: simStatus };
+                    });
+                });
+
+                const megaProjects = computed(() => {
+                    return salesData.value.filter(item => item.isWatchlist).sort((a, b) => b.value - a.value);
+                });
+
+                const toggleWatchlist = (item) => {
+                    const originalItem = salesData.value.find(i => i.id === item.id);
+                    if (originalItem) {
+                        originalItem.isWatchlist = !originalItem.isWatchlist;
+                        saveToLocal();
+                        triggerNotification(originalItem.isWatchlist ? 'เพิ่มโครงการเข้าสู่ Watchlist' : 'นำโครงการออกจาก Watchlist');
+                    }
+                };
+
+                const stats = computed(() => {
+                    const data = dataForChartsAndStats.value; 
+                    const totalValue = data.reduce((acc, curr) => acc + Number(curr.value || 0), 0);
+                    
+                    const wonData = data.filter(item => item.status === '1.FINISHED' || item.status === '2.PO');
+                    const wonValue = wonData.reduce((acc, curr) => acc + Number(curr.value || 0), 0);
+                    const collectedValue = data.reduce((acc, curr) => acc + Number(curr.collected || 0), 0);
+                    
+                    return {
+                        totalValue,
+                        proposalCount: data.length,
+                        wonValue,
+                        poValue: data.filter(item => item.status === '2.PO').reduce((acc, curr) => acc + Number(curr.value || 0), 0),
+                        pendingValue: data.filter(item => item.status === '3.PENDING').reduce((acc, curr) => acc + Number(curr.value || 0), 0),
+                        pending2Value: data.filter(item => item.status === '4.PENDING 2').reduce((acc, curr) => acc + Number(curr.value || 0), 0),
+                        lostValue: data.filter(item => item.status === '5.LOST').reduce((acc, curr) => acc + Number(curr.value || 0), 0),
+                        collectedValue,
+                        winRate: (wonData.length + data.filter(i => i.status === '5.LOST').length) > 0 ? 
+                            (wonData.length / (wonData.length + data.filter(i => i.status === '5.LOST').length)) * 100 : 0,
+                        cashRealizationRate: wonValue > 0 ? (collectedValue / wonValue) * 100 : 0
+                    };
+                });
+
+                const openKpiDetails = (type) => {
+                    activeKpiDetail.value = type;
+                };
+
+                const kpiModalData = computed(() => {
+                    if (!activeKpiDetail.value) {
+                        return {
+                            title: '',
+                            colorClass: '',
+                            icon: 'briefcase',
+                            totalCount: 0,
+                            totalValue: 0,
+                            successRatePercent: 0,
+                            segmentBreakdown: [
+                                { name: 'Validation', targetCount: 0, targetValue: 0, totalCount: 0, successRate: 0 },
+                                { name: 'Engineer', targetCount: 0, targetValue: 0, totalCount: 0, successRate: 0 },
+                                { name: 'Service', targetCount: 0, targetValue: 0, totalCount: 0, successRate: 0 }
+                            ],
+                            projects: []
+                        };
+                    }
+                    
+                    const type = activeKpiDetail.value;
+                    let title = '';
+                    let colorClass = '';
+                    let icon = '';
+                    let targetList = [];
+                    
+                    const allList = filteredSalesData.value;
+                    
+                    if (type === 'total') {
+                        title = 'สรุปข้อมูลโครงการเสนอขายทั้งหมดในพอร์ต (Total Portfolio)';
+                        colorClass = 'text-indigo-500 border-indigo-500/30 bg-indigo-500/10';
+                        icon = 'briefcase';
+                        targetList = allList;
+                    } else if (type === 'won') {
+                        title = 'ข้อมูลสรุปยอดชนะดีลหลัก (Won Portfolio - FINISHED & PO)';
+                        colorClass = 'text-emerald-500 border-emerald-500/30 bg-emerald-500/10';
+                        icon = 'award';
+                        targetList = allList.filter(item => item.status === '1.FINISHED' || item.status === '2.PO');
+                    } else if (type === 'pending') {
+                        title = 'แผนงานเสนอราคาอยู่ระหว่างพิจารณา (Pending - Year 1)';
+                        colorClass = 'text-amber-500 border-amber-500/30 bg-amber-500/10';
+                        icon = 'clock';
+                        targetList = allList.filter(item => item.status === '3.PENDING');
+                    } else if (type === 'collected') {
+                        title = 'สรุปยอดเรียกเก็บเงิน/วางบิลสำเร็จ (Collected Cash Rate)';
+                        colorClass = 'text-luxury-gold border-luxury-gold/30 bg-luxury-gold/10';
+                        icon = 'banknote';
+                        targetList = allList.filter(item => item.status === '1.FINISHED' || item.status === '2.PO');
+                    } else if (type === 'pending2') {
+                        title = 'พยากรณ์งบเสนอราคาล่วงหน้าปีงบถัดไป (Pending 2 - Year 2)';
+                        colorClass = 'text-purple-500 border-purple-500/30 bg-purple-500/10';
+                        icon = 'compass';
+                        targetList = allList.filter(item => item.status === '4.PENDING 2');
+                    }
+
+                    const totalCount = targetList.length;
+                    const totalValue = targetList.reduce((sum, item) => sum + Number(item.value || 0), 0);
+                    
+                    const allWon = allList.filter(item => item.status === '1.FINISHED' || item.status === '2.PO');
+                    const successRatePercent = allList.length > 0 ? (allWon.length / allList.length) * 100 : 0;
+
+                    const segments = ['Validation', 'Engineer', 'Service'];
+                    const segmentBreakdown = segments.map(segName => {
+                        const totalSegList = allList.filter(item => item.category === segName);
+                        const targetSegList = targetList.filter(item => item.category === segName);
+                        const wonSegList = totalSegList.filter(item => item.status === '1.FINISHED' || item.status === '2.PO');
+                        
+                        return {
+                            name: segName,
+                            targetCount: targetSegList.length,
+                            targetValue: targetSegList.reduce((sum, item) => sum + Number(item.value || 0), 0),
+                            totalCount: totalSegList.length,
+                            successRate: totalSegList.length > 0 ? (wonSegList.length / totalSegList.length) * 100 : 0
+                        };
+                    });
+
+                    return {
+                        title,
+                        colorClass,
+                        icon,
+                        totalCount,
+                        totalValue,
+                        successRatePercent,
+                        segmentBreakdown,
+                        projects: targetList.slice(0, 5) 
+                    };
+                });
+
+                const openSegmentModal = (segmentName) => {
+                    activeSegmentModal.value = segmentName;
+                };
+
+                const segmentModalData = computed(() => {
+                    if (!activeSegmentModal.value) {
+                        return {
+                            total: 0,
+                            po: 0,
+                            rate: '0.0',
+                            totalValue: 0,
+                            poValue: 0,
+                            valueRate: '0.0',
+                            projects: []
+                        };
+                    }
+                    const segment = activeSegmentModal.value;
+                    const data = dataForChartsAndStats.value;
+                    const segList = data.filter(item => item.category === segment);
+                    
+                    const total = segList.length;
+                    const po = segList.filter(item => item.status === '2.PO' || item.status === '1.FINISHED').length;
+                    const rate = total > 0 ? ((po / total) * 100).toFixed(1) : '0.0';
+
+                    const totalValue = segList.reduce((sum, item) => sum + Number(item.value || 0), 0);
+                    const poValue = segList.filter(item => item.status === '2.PO' || item.status === '1.FINISHED').reduce((sum, item) => sum + Number(item.value || 0), 0);
+                    const valueRate = totalValue > 0 ? ((poValue / totalValue) * 100).toFixed(1) : '0.0';
+
+                    return {
+                        total,
+                        po,
+                        rate,
+                        totalValue,
+                        poValue,
+                        valueRate,
+                        projects: segList.sort((a, b) => b.value - a.value)
+                    };
+                });
+
+                const simulatedRevenueGain = computed(() => {
+                    const originalWon = filteredSalesData.value
+                        .filter(item => item.status === '1.FINISHED' || item.status === '2.PO')
+                        .reduce((acc, curr) => acc + Number(curr.value || 0), 0);
+                    return stats.value.wonValue - originalWon;
+                });
+
+                const sortedGlobalActivities = computed(() => {
+                    const activities = [];
+                    salesData.value.forEach(proj => {
+                        if (proj.remark) {
+                            activities.push({
+                                key: `log_${proj.id}`,
+                                date: proj.date,
+                                client: proj.client,
+                                quoteNo: proj.quoteNo,
+                                category: proj.category,
+                                text: proj.remark,
+                                borderClass: 'border-luxury-gold text-luxury-gold',
+                                rawId: proj.id || 0
+                            });
+                        }
+                    });
+                    return activities.sort((a, b) => b.rawId - a.rawId).slice(0, 15);
+                });
+
+                const paginatedData = computed(() => {
+                    if (pagination.value.pageSize === 100) return filteredSalesData.value;
+                    const start = (pagination.value.currentPage - 1) * pagination.value.pageSize;
+                    return filteredSalesData.value.slice(start, start + pagination.value.pageSize);
+                });
+
+                const totalPages = computed(() => {
+                    if (pagination.value.pageSize === 100) return 1;
+                    return Math.ceil(filteredSalesData.value.length / pagination.value.pageSize);
+                });
+
+                const paginationRange = computed(() => {
+                    const start = (pagination.value.currentPage - 1) * pagination.value.pageSize + 1;
+                    return {
+                        start: filteredSalesData.value.length ? start : 0,
+                        end: Math.min(start + pagination.value.pageSize - 1, filteredSalesData.value.length)
+                    };
+                });
+
+                const setPage = (page) => {
+                    if (page >= 1 && page <= totalPages.value) pagination.value.currentPage = page;
+                };
+
+                // DEEP WATCHERS FOR REACTIVE CHARTS & MODAL ICONS
+                watch(filters, () => {
+                    pagination.value.currentPage = 1;
+                    nextTick(() => { updateCharts(); });
+                }, { deep: true });
+
+                watch(simulation, () => {
+                    nextTick(() => { updateCharts(); });
+                }, { deep: true });
+
+                watch(annualQuotaTarget, (newTarget) => {
+                    safeStorage.setItem('ice_annual_target', newTarget);
+                    nextTick(() => { updateCharts(); });
+                });
+
+                watch(salesData, () => {
+                    saveToLocal();
+                    nextTick(() => { updateCharts(); }); 
+                }, { deep: true });
+
+                watch(activeKpiDetail, (newVal) => {
+                    if (newVal) {
+                        nextTick(() => { refreshIcons(); });
+                    }
+                });
+
+                watch(activeSegmentModal, (newVal) => {
+                    if (newVal) {
+                        nextTick(() => { refreshIcons(); });
+                    }
+                });
+
+                const initTheme = () => {
+                    const storedTheme = safeStorage.getItem('ice_theme_preference');
+                    if (storedTheme === 'light') {
+                        isDarkMode.value = false;
+                        document.documentElement.classList.remove('dark');
+                        document.documentElement.classList.add('light');
+                    } else {
+                        document.documentElement.classList.add('dark');
+                    }
+                };
+
+                const toggleTheme = () => {
+                    isDarkMode.value = !isDarkMode.value;
+                    if (isDarkMode.value) {
+                        document.documentElement.classList.add('dark');
+                        document.documentElement.classList.remove('light');
+                        safeStorage.setItem('ice_theme_preference', 'dark');
+                    } else {
+                        document.documentElement.classList.remove('dark');
+                        document.documentElement.classList.add('light');
+                        safeStorage.setItem('ice_theme_preference', 'light');
+                    }
+                    setTimeout(() => {
+                        updateCharts();
+                        lucide.createIcons();
+                    }, 50);
+                };
+
+                const getChartThemeColors = () => {
+                    const dark = isDarkMode.value;
+                    return {
+                        textColor: dark ? '#94A3B8' : '#64748B',
+                        gridColor: dark ? 'rgba(51, 65, 85, 0.3)' : 'rgba(226, 232, 240, 0.8)',
+                        gold: '#D4AF37',
+                        blue: '#3B82F6',
+                        violet: '#8B5CF6',
+                        emerald: '#10B981',
+                        amber: '#F59E0B',
+                        rose: '#EF4444'
+                    };
+                };
+
+                const hexToRgba = (hex, opacity) => {
+                    if (!hex || typeof hex !== 'string') return `rgba(0,0,0,${opacity})`;
+                    let r = parseInt(hex.slice(1, 3), 16) || 0;
+                    let g = parseInt(hex.slice(3, 5), 16) || 0;
+                    let b = parseInt(hex.slice(5, 7), 16) || 0;
+                    return `rgba(${r}, ${g}, ${b}, ${opacity})`;
+                };
+
+                window.vueAppTriggerSegmentModal = (segment) => {
+                    openSegmentModal(segment);
+                };
+
+                const updateCharts = () => {
+                    if (activePage.value !== 'dashboard') return;
+                    if (typeof Chart === 'undefined') {
+                        console.warn('Chart.js engine is not yet loaded.');
+                        return;
+                    }
+                    
+                    const colors = getChartThemeColors();
+                    const data = dataForChartsAndStats.value; 
+
+                    if (categoryChart) categoryChart.destroy();
+                    if (businessTypeChart) businessTypeChart.destroy();
+                    if (timelineChart) timelineChart.destroy();
+                    if (targetActualChart) targetActualChart.destroy();
+                    if (funnelChart) funnelChart.destroy();
+                    if (winRateChart) winRateChart.destroy();
+                    if (agingSecuredChart) agingSecuredChart.destroy();
+                    if (agingPendingChart) agingPendingChart.destroy();
+                    if (cumulativeChart) cumulativeChart.destroy();
+
+                    const ctxFunnel = document.getElementById('funnelChart');
+                    if (ctxFunnel) {
+                        const vPending = data.filter(item => item.status === '3.PENDING').reduce((sum, item) => sum + Number(item.value || 0), 0);
+                        const vPending2 = data.filter(item => item.status === '4.PENDING 2').reduce((sum, item) => sum + Number(item.value || 0), 0);
+                        const vPO = data.filter(item => item.status === '2.PO').reduce((sum, item) => sum + Number(item.value || 0), 0);
+                        const vFinished = data.filter(item => item.status === '1.FINISHED').reduce((sum, item) => sum + Number(item.value || 0), 0);
+
+                        funnelChart = new Chart(ctxFunnel.getContext('2d'), {
+                            type: 'bar',
+                            data: {
+                                labels: ['เสนอราคา (ปีนี้)', 'เสนอราคา (ปีหน้า)', 'ได้รับใบสั่งซื้อ (PO)', 'ส่งมอบเสร็จสิ้น'],
+                                datasets: [{
+                                    data: [vPending, vPending2, vPO, vFinished],
+                                    backgroundColor: [colors.amber, colors.violet, colors.blue, colors.emerald],
+                                    borderRadius: 6
+                                }]
+                            },
+                            options: {
+                                indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                                scales: { x: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor } }, y: { grid: { display: false }, ticks: { color: colors.textColor } } }
+                            }
+                        });
+                    }
+
+                    const ctxCat = document.getElementById('categoryChart');
+                    if (ctxCat) {
+                        const categories = ['Validation', 'Engineer', 'Service'];
+                        const catValues = categories.map(cat => data.filter(item => item.category === cat).reduce((sum, item) => sum + Number(item.value || 0), 0));
+
+                        categoryChart = new Chart(ctxCat.getContext('2d'), {
+                            type: 'doughnut',
+                            data: {
+                                labels: categories,
+                                datasets: [{ data: catValues, backgroundColor: [colors.blue, colors.violet, colors.amber], borderColor: isDarkMode.value ? '#1E293B' : '#FFFFFF' }]
+                            },
+                            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: colors.textColor } } } }
+                        });
+                    }
+
+                    const ctxSecured = document.getElementById('agingSecuredChart');
+                    if (ctxSecured) {
+                        const now = new Date();
+                        const bubbleSecuredData = [];
+                        let maxVal = 0;
+
+                        data.forEach(item => {
+                            if (Number(item.value || 0) > maxVal) maxVal = Number(item.value || 0);
+                        });
+
+                        data.forEach(item => {
+                            if (item.status === '2.PO') {
+                                const dDate = parseRobustDate(item.date);
+                                if (dDate) {
+                                    const ageDays = Math.ceil((now - dDate) / (1000 * 60 * 60 * 24));
+                                    bubbleSecuredData.push({
+                                        x: ageDays > 0 ? ageDays : 0, 
+                                        y: Number(item.value || 0), 
+                                        r: Number(item.value || 0), 
+                                        rawValue: Number(item.value || 0),
+                                        client: item.client, 
+                                        status: item.status, 
+                                        isPO: true,
+                                        catColor: item.category === 'Engineer' ? colors.violet : (item.category === 'Service' ? colors.amber : colors.blue)
+                                    });
+                                }
+                            }
+                        });
+
+                        bubbleSecuredData.forEach(d => { d.r = Math.max(5, (d.rawValue / (maxVal || 1)) * 25); });
+
+                        agingSecuredChart = new Chart(ctxSecured.getContext('2d'), {
+                            type: 'bubble',
+                            data: { 
+                                datasets: [{ 
+                                    backgroundColor: bubbleSecuredData.map(d => hexToRgba(d.catColor, 0.6)), 
+                                    borderColor: bubbleSecuredData.map(d => d.catColor), 
+                                    borderWidth: 3, 
+                                    pointStyle: 'rectRot', 
+                                    data: bubbleSecuredData 
+                                }] 
+                            },
+                            options: {
+                                responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(context) { const d = context.raw; return `${d.client}: ${new Intl.NumberFormat('th-TH').format(d.rawValue)} บาท (${d.x} วัน, สถานะ: ${d.status})`; } } } },
+                                scales: { x: { title: { display: true, text: 'อายุโครงการนับจากวันเสนอราคา (วัน)', color: colors.textColor }, grid: { color: colors.gridColor }, ticks: { color: colors.textColor } }, y: { title: { display: true, text: 'มูลค่าใบสั่งซื้อ PO (บาท)', color: colors.textColor }, min: 0, grid: { color: colors.gridColor }, ticks: { color: colors.textColor } } }
+                            }
+                        });
+                    }
+
+                    const ctxPending = document.getElementById('agingPendingChart');
+                    if (ctxPending) {
+                        const now = new Date();
+                        const bubblePendingData = [];
+                        let maxVal = 0;
+
+                        data.forEach(item => {
+                            if (Number(item.value || 0) > maxVal) maxVal = Number(item.value || 0);
+                        });
+
+                        data.forEach(item => {
+                            if (item.status === '3.PENDING') {
+                                const dDate = parseRobustDate(item.date);
+                                if (dDate) {
+                                    const ageDays = Math.ceil((now - dDate) / (1000 * 60 * 60 * 24));
+                                    bubblePendingData.push({
+                                        x: ageDays > 0 ? ageDays : 0, 
+                                        y: Number(item.value || 0), 
+                                        r: Number(item.value || 0), 
+                                        rawValue: Number(item.value || 0),
+                                        client: item.client, 
+                                        status: item.status, 
+                                        isPO: false,
+                                        catColor: item.category === 'Engineer' ? colors.violet : (item.category === 'Service' ? colors.amber : colors.blue)
+                                    });
+                                }
+                            }
+                        });
+
+                        bubblePendingData.forEach(d => { d.r = Math.max(5, (d.rawValue / (maxVal || 1)) * 25); });
+
+                        agingPendingChart = new Chart(ctxPending.getContext('2d'), {
+                            type: 'bubble',
+                            data: { 
+                                datasets: [{ 
+                                    backgroundColor: bubblePendingData.map(d => hexToRgba(d.catColor, 0.6)), 
+                                    borderColor: bubblePendingData.map(d => d.catColor), 
+                                    borderWidth: 1, 
+                                    pointStyle: 'circle', 
+                                    data: bubblePendingData 
+                                }] 
+                            },
+                            options: {
+                                responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(context) { const d = context.raw; return `${d.client}: ${new Intl.NumberFormat('th-TH').format(d.rawValue)} บาท (${d.x} วัน, สถานะ: ${d.status})`; } } } },
+                                scales: { x: { title: { display: true, text: 'อายุโครงการที่กำลังพิจารณา (วัน)', color: colors.textColor }, grid: { color: colors.gridColor }, ticks: { color: colors.textColor } }, y: { title: { display: true, text: 'มูลค่าเสนอราคา PENDING (บาท)', color: colors.textColor }, min: 0, grid: { color: colors.gridColor }, ticks: { color: colors.textColor } } }
+                            }
+                        });
+                    }
+
+                    // --- 6. WIN RATE / COMPARATIVE GROUPED BAR CHART WITH INTERACTIVE SWITCHING ---
+                    const ctxWinRate = document.getElementById('winRateChart');
+                    if (ctxWinRate) {
+                        const segments = ['Validation', 'Engineer', 'Service'];
+                        
+                        let chartDatasets = [];
+                        let chartOptionsOverride = {};
+
+                        // MODE 1: Jobs Count
+                        if (chart6Mode.value === 'jobs') {
+                            const totalOfferedJobs = segments.map(seg => data.filter(item => item.category === seg).length);
+                            const poSecuredJobs = segments.map(seg => data.filter(item => item.category === seg && (item.status === '2.PO' || item.status === '1.FINISHED')).length);
+
+                            chartDatasets = [
+                                {
+                                    label: 'จำนวนเสนอทั้งหมด (โครงการ)',
+                                    data: totalOfferedJobs,
+                                    backgroundColor: 'rgba(54, 162, 235, 0.75)',
+                                    borderColor: colors.blue,
+                                    borderWidth: 1.5,
+                                    borderRadius: 6
+                                },
+                                {
+                                    label: 'จำนวนที่ได้ PO / สำเร็จ (โครงการ)',
+                                    data: poSecuredJobs,
+                                    backgroundColor: 'rgba(212, 175, 55, 0.85)',
+                                    borderColor: colors.gold,
+                                    borderWidth: 1.5,
+                                    borderRadius: 6
+                                }
+                            ];
+
+                            chartOptionsOverride = {
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        grid: { color: colors.gridColor },
+                                        ticks: { color: colors.textColor, stepSize: 1, font: { family: 'Sarabun' } },
+                                        title: { display: true, text: 'จำนวนโครงการ (งาน)', color: colors.textColor, font: { family: 'Sarabun', size: 10 } }
+                                    }
+                                },
+                                plugins: {
+                                    tooltip: {
+                                        callbacks: {
+                                            label: function(context) {
+                                                const segIndex = context.dataIndex;
+                                                const totalVal = totalOfferedJobs[segIndex];
+                                                const poVal = poSecuredJobs[segIndex];
+                                                const successRate = totalVal > 0 ? ((poVal / totalVal) * 100).toFixed(1) : '0.0';
+                                                return [
+                                                    `📋 เสนอทั้งหมด: ${totalVal} งาน`,
+                                                    `🟢 ได้ PO: ${poVal} งาน`,
+                                                    `📊 อัตราสำเร็จ (เชิงจำนวน): ${successRate}%`
+                                                ];
+                                            }
+                                        }
+                                    }
+                                }
+                            };
+                        } 
+                        // MODE 2: Financial Baht Value
+                        else if (chart6Mode.value === 'value') {
+                            const totalOfferedValues = segments.map(seg => data.filter(item => item.category === seg).reduce((sum, item) => sum + Number(item.value || 0), 0));
+                            const poSecuredValues = segments.map(seg => data.filter(item => item.category === seg && (item.status === '2.PO' || item.status === '1.FINISHED')).reduce((sum, item) => sum + Number(item.value || 0), 0));
+
+                            chartDatasets = [
+                                {
+                                    label: 'มูลค่าเสนอทั้งหมด (บาท)',
+                                    data: totalOfferedValues,
+                                    backgroundColor: 'rgba(54, 162, 235, 0.75)',
+                                    borderColor: colors.blue,
+                                    borderWidth: 1.5,
+                                    borderRadius: 6
+                                },
+                                {
+                                    label: 'มูลค่าที่ได้ PO / สำเร็จ (บาท)',
+                                    data: poSecuredValues,
+                                    backgroundColor: 'rgba(212, 175, 55, 0.85)',
+                                    borderColor: colors.gold,
+                                    borderWidth: 1.5,
+                                    borderRadius: 6
+                                }
+                            ];
+
+                            chartOptionsOverride = {
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        grid: { color: colors.gridColor },
+                                        ticks: { 
+                                            color: colors.textColor, 
+                                            font: { family: 'Sarabun' },
+                                            callback: function(value) {
+                                                if (value >= 1e6) return (value / 1e6).toFixed(1) + 'M';
+                                                if (value >= 1e3) return (value / 1e3).toFixed(0) + 'K';
+                                                return value;
+                                            }
+                                        },
+                                        title: { display: true, text: 'มูลค่ารวม (บาท)', color: colors.textColor, font: { family: 'Sarabun', size: 10 } }
+                                    }
+                                },
+                                plugins: {
+                                    tooltip: {
+                                        callbacks: {
+                                            label: function(context) {
+                                                const segIndex = context.dataIndex;
+                                                const totalVal = totalOfferedValues[segIndex];
+                                                const poVal = poSecuredValues[segIndex];
+                                                const successRate = totalVal > 0 ? ((poVal / totalVal) * 100).toFixed(1) : '0.0';
+                                                return [
+                                                    `📋 มูลค่าเสนอทั้งหมด: ${new Intl.NumberFormat('th-TH').format(totalVal)} บาท`,
+                                                    `🟢 มูลค่าที่ได้ PO: ${new Intl.NumberFormat('th-TH').format(poVal)} บาท`,
+                                                    `📊 อัตราสำเร็จ (เชิงมูลค่าเงิน): ${successRate}%`
+                                                ];
+                                            }
+                                        }
+                                    }
+                                }
+                            };
+                        } 
+                        // MODE 3: Success Rate % Comparison (Jobs Rate vs Value Rate)
+                        else if (chart6Mode.value === 'percent') {
+                            const totalOfferedJobs = segments.map(seg => data.filter(item => item.category === seg).length);
+                            const poSecuredJobs = segments.map(seg => data.filter(item => item.category === seg && (item.status === '2.PO' || item.status === '1.FINISHED')).length);
+                            
+                            const totalOfferedValues = segments.map(seg => data.filter(item => item.category === seg).reduce((sum, item) => sum + Number(item.value || 0), 0));
+                            const poSecuredValues = segments.map(seg => data.filter(item => item.category === seg && (item.status === '2.PO' || item.status === '1.FINISHED')).reduce((sum, item) => sum + Number(item.value || 0), 0));
+
+                            const jobsRates = segments.map((seg, idx) => totalOfferedJobs[idx] > 0 ? ((poSecuredJobs[idx] / totalOfferedJobs[idx]) * 100) : 0);
+                            const valueRates = segments.map((seg, idx) => totalOfferedValues[idx] > 0 ? ((poSecuredValues[idx] / totalOfferedValues[idx]) * 100) : 0);
+
+                            chartDatasets = [
+                                {
+                                    label: 'อัตราสำเร็จเชิงจำนวนงาน (%)',
+                                    data: jobsRates,
+                                    backgroundColor: 'rgba(139, 92, 246, 0.75)',
+                                    borderColor: colors.violet,
+                                    borderWidth: 1.5,
+                                    borderRadius: 6
+                                },
+                                {
+                                    label: 'อัตราสำเร็จเชิงมูลค่าเงิน (%)',
+                                    data: valueRates,
+                                    backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                                    borderColor: colors.emerald,
+                                    borderWidth: 1.5,
+                                    borderRadius: 6
+                                }
+                            ];
+
+                            chartOptionsOverride = {
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        max: 100,
+                                        grid: { color: colors.gridColor },
+                                        ticks: { 
+                                            color: colors.textColor, 
+                                            font: { family: 'Sarabun' },
+                                            callback: function(value) { return value + '%'; }
+                                        },
+                                        title: { display: true, text: 'เปอร์เซ็นต์อัตราความสำเร็จ (%)', color: colors.textColor, font: { family: 'Sarabun', size: 10 } }
+                                    }
+                                },
+                                plugins: {
+                                    tooltip: {
+                                        callbacks: {
+                                            label: function(context) {
+                                                const segIndex = context.dataIndex;
+                                                const jobRate = jobsRates[segIndex].toFixed(1);
+                                                const valRate = valueRates[segIndex].toFixed(1);
+                                                return [
+                                                    `📈 อัตราสำเร็จเชิงจำนวนงาน: ${jobRate}%`,
+                                                    `💰 อัตราสำเร็จเชิงมูลค่าเงิน: ${valRate}%`
+                                                ];
+                                            }
+                                        }
+                                    }
+                                }
+                            };
+                        }
+
+                        winRateChart = new Chart(ctxWinRate.getContext('2d'), {
+                            type: 'bar',
+                            data: {
+                                labels: segments,
+                                datasets: chartDatasets
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    legend: {
+                                        labels: { color: colors.textColor, font: { family: 'Sarabun' } }
+                                    },
+                                    ...chartOptionsOverride.plugins
+                                },
+                                onClick: (event, activeElements) => {
+                                    if (activeElements && activeElements.length > 0) {
+                                        const index = activeElements[0].index;
+                                        if (index !== undefined && index !== null) {
+                                            const segment = segments[index];
+                                            if (segment && window.vueAppTriggerSegmentModal) {
+                                                window.vueAppTriggerSegmentModal(segment);
+                                            }
+                                        }
+                                    }
+                                },
+                                scales: {
+                                    x: {
+                                        grid: { display: false },
+                                        ticks: { color: colors.textColor, font: { family: 'Sarabun', weight: 'bold' } }
+                                    },
+                                    ...chartOptionsOverride.scales
+                                }
+                            }
+                        });
+                    }
+
+                    const ctxTarget = document.getElementById('targetActualChart');
+                    if (ctxTarget) {
+                        targetActualChart = new Chart(ctxTarget.getContext('2d'), {
+                            type: 'bar',
+                            data: {
+                                font: { family: 'Sarabun' },
+                                labels: ['เป้าหมายประจำปี', 'ยอดปิดดีลจริง (Won)', 'เก็บเงินสดสำเร็จจริง'],
+                                datasets: [{ data: [annualQuotaTarget.value || 0, stats.value.wonValue, stats.value.collectedValue], backgroundColor: ['rgba(212, 175, 55, 0.7)', colors.emerald, colors.blue], borderColor: [colors.gold, '#059669', '#2563EB'], borderWidth: 1, borderRadius: 6, barPercentage: 0.6 }]
+                            },
+                            options: {
+                                responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(context) { return new Intl.NumberFormat('th-TH').format(context.raw) + ' บาท'; } } } },
+                                scales: { x: { grid: { display: false }, ticks: { color: colors.textColor, font: { family: 'Sarabun', size: 11, weight: 'bold' } } }, y: { beginAtZero: true, grid: { color: colors.gridColor }, ticks: { color: colors.textColor, font: { family: 'Sarabun', size: 10 } } } }
+                            }
+                        });
+                    }
+
+                    const ctxBus = document.getElementById('businessTypeChart');
+                    if (ctxBus) {
+                        const rawSectors = [...new Set(data.map(item => item.businessType).filter(Boolean))];
+                        const sectorData = rawSectors.map(sec => ({ name: sec, value: data.filter(item => item.businessType === sec).reduce((sum, item) => sum + Number(item.value || 0), 0) })).sort((a, b) => b.value - a.value).slice(0, 6);
+
+                        businessTypeChart = new Chart(ctxBus.getContext('2d'), {
+                            type: 'bar',
+                            data: { labels: sectorData.map(s => s.name || 'ทั่วไป'), datasets: [{ data: sectorData.map(s => s.value), backgroundColor: colors.gold, borderRadius: 6 }] },
+                            options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor } }, y: { grid: { display: false }, ticks: { color: colors.textColor } } } }
+                        });
+                    }
+
+                    const ctxCumulative = document.getElementById('cumulativeChart');
+                    if (ctxCumulative) {
+                        const monthlyWonSums = Array(12).fill(0);
+                        data.forEach(item => {
+                            if (item.status === '1.FINISHED' || item.status === '2.PO') {
+                                const dDate = parseRobustDate(item.date);
+                                if (dDate) {
+                                    const m = dDate.getMonth();
+                                    if (m >= 0 && m < 12) monthlyWonSums[m] += Number(item.value || 0);
+                                }
+                            }
+                        });
+
+                        let cumulativeRun = 0;
+                        const cumulativeWonValues = monthlyWonSums.map(v => { cumulativeRun += v; return cumulativeRun; });
+                        const monthlyTargetList = Array(12).fill(0).map((_, idx) => (annualQuotaTarget.value / 12) * (idx + 1));
+
+                        cumulativeChart = new Chart(ctxCumulative.getContext('2d'), {
+                            type: 'line',
+                            data: {
+                                labels: ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'],
+                                datasets: [
+                                    { label: 'สะสมชนะจริง (Cumulative YTD)', data: cumulativeWonValues, borderColor: colors.emerald, backgroundColor: 'rgba(16, 185, 129, 0.1)', fill: true, tension: 0.35 },
+                                    { label: 'สัดส่วนเป้าหมายสะสมรายเดือน', data: monthlyTargetList, borderColor: colors.gold, borderDash: [5, 5], tension: 0 }
+                                ]
+                            },
+                            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: colors.textColor } } }, scales: { y: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor } }, x: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor } } } }
+                        });
+                    }
+
+                    const ctxTimeline = document.getElementById('timelineChart');
+                    if (ctxTimeline) {
+                        const monthlyValueSums = Array(12).fill(0);
+                        const monthlyCollectedSums = Array(12).fill(0);
+
+                        data.forEach(item => {
+                            const dDate = parseRobustDate(item.date);
+                            if (dDate) {
+                                const m = dDate.getMonth();
+                                if (m >= 0 && m < 12) {
+                                    monthlyValueSums[m] += Number(item.value || 0);
+                                    monthlyCollectedSums[m] += Number(item.collected || 0);
+                                }
+                            }
+                        });
+
+                        timelineChart = new Chart(ctxTimeline.getContext('2d'), {
+                            type: 'line',
+                            data: {
+                                labels: ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'],
+                                datasets: [
+                                    { label: 'ยอดเสนอขายรายเดือน', data: monthlyValueSums, borderColor: colors.blue, backgroundColor: 'rgba(59, 130, 246, 0.1)', fill: true, tension: 0.35 },
+                                    { label: 'ยอดชำระจริงรายเดือน', data: monthlyCollectedSums, borderColor: colors.emerald, borderDash: [5, 5], tension: 0.35 }
+                                ]
+                            },
+                            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: colors.textColor } } }, scales: { x: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor } }, y: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor } } } }
+                        });
+                    }
+                };
+
+                const exportToCSV = () => {
+                    const headers = ['วันที่ (Date)', 'รายละเอียดเอกสาร', 'เลขที่ใบเสนอราคา', 'ชื่อลูกค้า/โครงการ', 'ประเภทธุรกิจลูกค้า', 'หมวดหมู่สินค้า/งาน', 'สถานะ', 'มูลค่าโครงการ', 'เก็บเงินหรือวางบิลได้', 'บันทึกการอัปเดตงาน'];
+                    const rows = filteredSalesData.value.map(item => [
+                        item.date,
+                        `"${(item.docDetail || '').replace(/"/g, '""')}"`,
+                        item.quoteNo,
+                        `"${(item.client || '').replace(/"/g, '""')}"`,
+                        item.businessType,
+                        item.category,
+                        item.status,
+                        item.value,
+                        item.collected,
+                        `"${(item.remark || '').replace(/"/g, '""')}"`
+                    ]);
+
+                    const csvContent = "\uFEFF" + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+                    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                    const link = document.createElement("a");
+                    link.setAttribute("href", URL.createObjectURL(blob));
+                    link.setAttribute("download", `ICE_Sales_Forecast_Report_${new Date().toISOString().slice(0,10)}.csv`);
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    triggerNotification('ส่งออกตารางเป็นไฟล์ CSV สำเร็จแล้ว!');
+                };
+
+                const formatNumber = (num) => {
+                    if (num === null || num === undefined || num === '') return '0.00';
+                    return new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(num);
+                };
+
+                const formatPercent = (val) => {
+                    if (isNaN(val) || val === null || val === undefined) return '0.0%';
+                    return val.toFixed(1) + '%';
+                };
+
+                onMounted(() => {
+                    initTheme();
+                    loadLocalOrEmbeddedData();
+                    nextTick(() => {
+                        updateCharts();
+                        refreshIcons();
+                        const loader = document.getElementById('app-loading-screen');
+                        if (loader) {
+                            loader.style.opacity = '0';
+                            setTimeout(() => {
+                                loader.remove();
+                            }, 500);
+                        }
+                    });
+                });
+
+                // Auto-triggered on any DOM render changes to prevent icon loss in popup overlays
+                onUpdated(() => {
+                    refreshIcons();
+                });
+
+                return {
+                    isDarkMode, activePage, salesData, filters, simulation, pagination,
+                    annualQuotaTarget, uniqueBusinessTypes, filteredSalesData, paginatedData, stats, megaProjects, simulatedRevenueGain,
+                    sortedGlobalActivities, totalPages, paginationRange, notification, isDragging, fileInput,
+                    detectedHeaders, schemaMapping, syncAudit,
+                    activeKpiDetail, openKpiDetails, kpiModalData, 
+                    activeSegmentModal, openSegmentModal, segmentModalData, 
+                    chart6Mode, setChart6Mode,
+                    switchPage, toggleTheme, clearFilters, hasActiveFilters, setPage,
+                    toggleWatchlist, exportToCSV, formatNumber,
+                    formatPercent, handleCSVUpload, triggerFileInput, onDragOver, onDragLeave, onFileDrop,
+                    onChartDragStart, onDragOverChart, onChartDrop, onChartDragEnd, chartOrders,
+                    addNewDataRow, deleteDataRow, reprocessCurrentData, resetToDefaultData, clearAllData
+                };
+            }
+        });
+
+        app.mount('#app');
+    </script>
+
+    <script>
+        // Emergency Force Start System in case Vue VM initialization stalls on slower machines or blocked CDNs
+        window.forceStartSystem = function() {
+            const appEl = document.getElementById('app');
+            if (appEl) {
+                appEl.removeAttribute('v-cloak');
+            }
+            const loader = document.getElementById('app-loading-screen');
+            if (loader) {
+                loader.remove();
+            }
+        };
+
+        // If app does not mount successfully within 4 seconds, offer recovery panel with explicit action
+        setTimeout(() => {
+            const loader = document.getElementById('app-loading-screen');
+            const loaderContent = document.getElementById('loader-content');
+            if (loader && loaderContent) {
+                loaderContent.innerHTML = `
+                    <div class="text-center p-6 bg-slate-900 border border-rose-500/30 rounded-2xl max-w-md shadow-2xl">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-12 h-12 text-rose-500 mx-auto mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                        <h2 class="text-base font-bold text-white uppercase tracking-wider">ระบบเริ่มต้นล่าช้า (System Boot Delay)</h2>
+                        <p class="text-xs text-slate-400 mt-2">เครือข่ายอินเทอร์เน็ตหรือเบราว์เซอร์ของคุณใช้เวลาเชื่อมต่อระบบสถิตินานกว่าปกติ</p>
+                        <button onclick="forceStartSystem()" class="mt-5 px-5 py-2.5 bg-[#D4AF37] text-slate-950 text-xs font-bold rounded-lg hover:bg-yellow-500 transition-all shadow-lg shadow-[#D4AF37]/20 uppercase tracking-widest">
+                            บังคับข้ามไปหน้าแดชบอร์ด (Force Mount)
+                        </button>
+                    </div>
+                `;
+            }
+        }, 4000);
+    </script>
+</body>
+</html>
